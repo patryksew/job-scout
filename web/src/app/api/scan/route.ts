@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/auth";
 import { AVAILABLE_SOURCES, type GitHubWorkflowRunInfo } from "@/lib/types";
 
 const ALLOWED_SOURCES = new Set(AVAILABLE_SOURCES.map((s) => s.value));
@@ -23,12 +24,9 @@ function githubHeaders(token: string) {
 
 export async function GET() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireOwner(supabase);
+  if (!auth.ok) {
+    return auth.response;
   }
 
   const { token, repo, workflowFile } = getGitHubConfig();
@@ -48,10 +46,11 @@ export async function GET() {
 
     if (!res.ok) {
       const detail = await res.text();
+      console.error(`GitHub runs API ${res.status}:`, detail.slice(0, 500));
       return NextResponse.json({
         run: {
           configured: true,
-          error: `GitHub API (${res.status}): ${detail.slice(0, 140)}`,
+          error: `GitHub API zwróciło błąd (${res.status}).`,
         } satisfies GitHubWorkflowRunInfo,
       });
     }
@@ -86,10 +85,11 @@ export async function GET() {
       } satisfies GitHubWorkflowRunInfo,
     });
   } catch (err) {
+    console.error("GitHub runs API request failed:", err);
     return NextResponse.json({
       run: {
         configured: true,
-        error: err instanceof Error ? err.message : "Błąd połączenia z GitHub API",
+        error: "Błąd połączenia z GitHub API",
       } satisfies GitHubWorkflowRunInfo,
     });
   }
@@ -97,12 +97,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireOwner(supabase);
+  if (!auth.ok) {
+    return auth.response;
   }
 
   const { token, repo, branch, workflowFile } = getGitHubConfig();
@@ -166,9 +163,10 @@ export async function POST(request: NextRequest) {
 
     if (!dispatchRes.ok) {
       const detail = await dispatchRes.text();
+      console.error(`GitHub dispatch API ${dispatchRes.status}:`, detail.slice(0, 500));
       return NextResponse.json(
         {
-          error: `Nie udało się uruchomić workflow (${dispatchRes.status}): ${detail.slice(0, 180)}`,
+          error: `Nie udało się uruchomić workflow (${dispatchRes.status}).`,
         },
         { status: 502 }
       );
@@ -176,8 +174,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, dispatchedAt: new Date().toISOString() });
   } catch (err) {
+    console.error("GitHub dispatch API request failed:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Błąd wywołania GitHub API." },
+      { error: "Błąd wywołania GitHub API." },
       { status: 502 }
     );
   }

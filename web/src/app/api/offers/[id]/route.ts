@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/auth";
 import { USER_STATUS_VALUES, type UserStatus } from "@/lib/types";
 
 export async function PATCH(
@@ -7,12 +8,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireOwner(supabase);
+  if (!auth.ok) {
+    return auth.response;
   }
 
   const { id } = await context.params;
@@ -51,7 +49,11 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error(`PATCH /api/offers/${offerId} failed:`, error.message);
+    return NextResponse.json(
+      { error: "Nie udało się zaktualizować statusu oferty." },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({ offer: data });

@@ -28,6 +28,14 @@ on:
         required: false
         default: 'master'
         type: string
+    # Declared explicitly so callers can pass only these secrets instead of `secrets: inherit`.
+    secrets:
+      LLM_API_KEY:
+        required: false
+      SUPABASE_URL:
+        required: false
+      SUPABASE_SERVICE_ROLE_KEY:
+        required: false
   workflow_dispatch:
     inputs:
       dry_run:
@@ -54,14 +62,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Third-party actions are pinned to full commit SHAs (supply-chain hardening:
+      # a moved/compromised tag cannot inject code into a job that holds secrets).
       - name: Checkout calling repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      # SECURITY: workflow inputs are never interpolated with ${{ }} inside `run:`
+      # scripts. They are passed through env vars and validated against strict
+      # patterns to prevent shell command injection (which could exfiltrate secrets).
       - name: Checkout public job-scout source (when called from a data-only repo)
+        env:
+          CODE_REPO: ${{ inputs.code_repository || 'patryksew/job-scout' }}
+          CODE_REF: ${{ inputs.code_ref || 'master' }}
         run: |
           if [ ! -f pyproject.toml ]; then
-            CODE_REPO="${{ inputs.code_repository || 'patryksew/job-scout' }}"
-            CODE_REF="${{ inputs.code_ref || 'master' }}"
+            if [[ ! "$CODE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+              echo "Invalid code_repository input" >&2; exit 1
+            fi
+            if [[ ! "$CODE_REF" =~ ^[A-Za-z0-9_./-]+$ ]] || [[ "$CODE_REF" == -* ]]; then
+              echo "Invalid code_ref input" >&2; exit 1
+            fi
             git init /tmp/job-scout-src
             git -C /tmp/job-scout-src remote add origin "https://github.com/${CODE_REPO}.git"
             git -C /tmp/job-scout-src fetch --depth 1 origin "${CODE_REF}"
@@ -69,7 +89,7 @@ jobs:
           fi
 
       - name: Set up uv and Python 3.12
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
         with:
           python-version: "3.12"
 
@@ -92,25 +112,34 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GENERATE_FILE_REPORTS: ${{ vars.GENERATE_FILE_REPORTS }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_LIMIT: ${{ inputs.limit }}
+          INPUT_SOURCE: ${{ inputs.source }}
         run: |
           if [ -x /tmp/job-scout-src/.venv/bin/job-scout ]; then
-            JOB_SCOUT_BIN="/tmp/job-scout-src/.venv/bin/job-scout"
+            JOB_SCOUT_BIN=(/tmp/job-scout-src/.venv/bin/job-scout)
           else
-            JOB_SCOUT_BIN="uv run job-scout"
+            JOB_SCOUT_BIN=(uv run job-scout)
           fi
 
-          ARGS=""
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            ARGS="$ARGS --dry-run"
+          ARGS=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
           fi
-          if [ -n "${{ inputs.limit }}" ]; then
-            ARGS="$ARGS --limit ${{ inputs.limit }}"
+          if [ -n "$INPUT_LIMIT" ]; then
+            if [[ ! "$INPUT_LIMIT" =~ ^[0-9]{1,4}$ ]]; then
+              echo "Invalid limit input (expected a positive integer)" >&2; exit 1
+            fi
+            ARGS+=(--limit "$INPUT_LIMIT")
           fi
-          if [ -n "${{ inputs.source }}" ]; then
-            ARGS="$ARGS --source ${{ inputs.source }}"
+          if [ -n "$INPUT_SOURCE" ]; then
+            if [[ ! "$INPUT_SOURCE" =~ ^[A-Za-z0-9._-]+(,[A-Za-z0-9._-]+)*$ ]]; then
+              echo "Invalid source input (expected comma-separated portal names)" >&2; exit 1
+            fi
+            ARGS+=(--source "$INPUT_SOURCE")
           fi
 
-          $JOB_SCOUT_BIN run $ARGS
+          "${JOB_SCOUT_BIN[@]}" run "${ARGS[@]}"
 
       - name: Commit and push updated DB, logs, and reports
         if: ${{ inputs.dry_run != true }}

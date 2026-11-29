@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogIn } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { safeRedirectPath } from "@/lib/redirect";
 
 export default function LoginForm({ nextPath }: { nextPath: string }) {
   const router = useRouter();
@@ -30,8 +31,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
         return;
       }
 
-      const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
-      router.replace(safeNext);
+      router.replace(safeRedirectPath(nextPath));
       router.refresh();
     } catch {
       setError("Błąd konfiguracji lub połączenia z Supabase.");

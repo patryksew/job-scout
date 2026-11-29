@@ -7,11 +7,18 @@ Prywatna, responsywna aplikacja webowa (SSR) do przeglądania rekomendacji ofert
 ### 1. Konfiguracja Supabase (baza danych + logowanie)
 
 1. Załóż darmowy projekt w [Supabase](https://supabase.com/dashboard).
-2. Otwórz **SQL Editor** i uruchom cały plik [`../supabase/migrations/001_initial_schema.sql`](../supabase/migrations/001_initial_schema.sql).
-   - Utworzy tabele `public.offers` i `public.scan_runs`, indeksy oraz ścisłe polityki **Row Level Security (RLS)** (brak dostępu dla `anon`; dla `authenticated` wyłącznie odczyt i aktualizacja kolumn `user_status`, `user_status_updated_at`).
+2. Otwórz **SQL Editor** i uruchom cały plik [`../supabase/migrations/001_initial_schema.sql`](../supabase/migrations/001_initial_schema.sql), a następnie [`../supabase/migrations/002_owner_only_access.sql`](../supabase/migrations/002_owner_only_access.sql).
+   - Utworzą tabele `public.offers` i `public.scan_runs`, indeksy oraz ścisłe polityki **Row Level Security (RLS)**: brak dostępu dla `anon`; dostęp (odczyt + aktualizacja kolumn `user_status`, `user_status_updated_at`) **wyłącznie dla jednego konta-właściciela** zapisanego w `private.app_owner`.
 3. Otwórz **Authentication → Users → Add user → Create new user** i utwórz swoje jedyne konto (e-mail + hasło, zaznacz **Auto Confirm User**).
-4. Otwórz **Authentication → Sign In / Providers → Email** (lub **User Signups**) i **wyłącz publiczną rejestrację** (*Allow new users to sign up* = OFF), aby nikt spoza Twojego konta nie mógł się zarejestrować.
-5. Z **Project Settings → API** skopiuj:
+4. W **SQL Editor** zarejestruj to konto jako właściciela (jednorazowo):
+   ```sql
+   INSERT INTO private.app_owner (user_id)
+   SELECT id FROM auth.users WHERE email = 'twoj@email.pl'
+   ON CONFLICT DO NOTHING;
+   ```
+   Dopóki tego nie zrobisz, nikt (również Ty) nie zobaczy danych — polityki działają w trybie *fail-closed*.
+5. Otwórz **Authentication → Sign In / Providers → Email** (lub **User Signups**) i **wyłącz publiczną rejestrację** (*Allow new users to sign up* = OFF). Dzięki krokowi 4 nawet przypadkowo włączona rejestracja nie da obcym dostępu do danych, ale nadal warto ją wyłączyć.
+6. Z **Project Settings → API** skopiuj:
    - `Project URL` (`SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL`)
    - `anon public` key (`NEXT_PUBLIC_SUPABASE_ANON_KEY`)
    - `service_role secret` key (`SUPABASE_SERVICE_ROLE_KEY` — **wyłącznie** do GitHub Actions i lokalnej migracji, nigdy do frontendu).
