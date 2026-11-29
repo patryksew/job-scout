@@ -1,5 +1,12 @@
 -- Job-Scout initial Supabase (PostgreSQL) schema & Row Level Security policies.
 -- Run this once in the Supabase SQL Editor (https://supabase.com/dashboard -> SQL Editor).
+-- The script is idempotent (safe to re-run).
+--
+-- Access model: owner-only. The anon key is public (it ships in the browser bundle) and
+-- Supabase public signups are ON by default, so policies never trust "any authenticated
+-- user". Only the single account registered in private.app_owner can read or update data.
+-- Fail-closed: until you register yourself as owner (step at the bottom), nobody has access.
+-- The scanner (GitHub Actions) uses the service_role key, which bypasses RLS.
 
 -- 1. Offers table (mirrors SQLite data/jobs.db + web app user triage status)
 CREATE TABLE IF NOT EXISTS public.offers (
@@ -58,9 +65,36 @@ CREATE TABLE IF NOT EXISTS public.scan_runs (
 CREATE INDEX IF NOT EXISTS idx_scan_runs_started_at
     ON public.scan_runs (started_at DESC);
 
--- 3. Principle of least privilege + Row Level Security (RLS)
--- Remember to disable public signups in Supabase Auth -> Providers -> Email
--- after creating your personal account.
+-- 3. Owner registry in a private schema (NOT exposed via the Supabase Data API).
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC;
+REVOKE ALL ON SCHEMA private FROM anon, authenticated;
+
+CREATE TABLE IF NOT EXISTS private.app_owner (
+    user_id UUID PRIMARY KEY REFERENCES auth.users (id) ON DELETE CASCADE,
+    -- Guarantees at most one owner row.
+    singleton BOOLEAN NOT NULL DEFAULT TRUE UNIQUE CHECK (singleton)
+);
+REVOKE ALL ON private.app_owner FROM PUBLIC;
+REVOKE ALL ON private.app_owner FROM anon, authenticated;
+
+-- Owner check used by RLS policies and by the web app (supabase.rpc('is_owner')).
+CREATE OR REPLACE FUNCTION public.is_owner()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM private.app_owner WHERE user_id = (SELECT auth.uid())
+    );
+$$;
+REVOKE ALL ON FUNCTION public.is_owner() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_owner() FROM anon;
+GRANT EXECUTE ON FUNCTION public.is_owner() TO authenticated;
+
+-- 4. Principle of least privilege + Row Level Security (RLS)
 REVOKE ALL ON public.offers, public.scan_runs FROM anon;
 REVOKE ALL ON public.offers, public.scan_runs FROM authenticated;
 
@@ -71,24 +105,46 @@ GRANT SELECT ON public.scan_runs TO authenticated;
 ALTER TABLE public.offers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.scan_runs ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "authenticated_read_offers" ON public.offers;
-CREATE POLICY "authenticated_read_offers"
+DROP POLICY IF EXISTS "owner_read_offers" ON public.offers;
+CREATE POLICY "owner_read_offers"
     ON public.offers
     FOR SELECT
     TO authenticated
-    USING (true);
+    USING ((SELECT public.is_owner()));
 
-DROP POLICY IF EXISTS "authenticated_update_offer_status" ON public.offers;
-CREATE POLICY "authenticated_update_offer_status"
+DROP POLICY IF EXISTS "owner_update_offer_status" ON public.offers;
+CREATE POLICY "owner_update_offer_status"
     ON public.offers
     FOR UPDATE
     TO authenticated
-    USING (true)
-    WITH CHECK (user_status IN ('new', 'saved', 'applied', 'hidden'));
+    USING ((SELECT public.is_owner()))
+    WITH CHECK (
+        (SELECT public.is_owner())
+        AND user_status IN ('new', 'saved', 'applied', 'hidden')
+    );
 
-DROP POLICY IF EXISTS "authenticated_read_scan_runs" ON public.scan_runs;
-CREATE POLICY "authenticated_read_scan_runs"
+DROP POLICY IF EXISTS "owner_read_scan_runs" ON public.scan_runs;
+CREATE POLICY "owner_read_scan_runs"
     ON public.scan_runs
     FOR SELECT
     TO authenticated
-    USING (true);
+    USING ((SELECT public.is_owner()));
+
+-- 5. Future tables/sequences/functions created in `public` (by the role running this
+--    script) do NOT automatically become accessible to anon/authenticated.
+--    Grant access explicitly and enable RLS whenever you add a new table.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+
+-- 6. ONE-TIME STEP after creating your account (Authentication -> Users -> Add user):
+--    register yourself as the owner (replace the e-mail and run separately):
+--
+--   INSERT INTO private.app_owner (user_id)
+--   SELECT id FROM auth.users WHERE email = 'twoj@email.pl'
+--   ON CONFLICT DO NOTHING;
+--
+-- Verify:  SELECT * FROM private.app_owner;   -- exactly one row with your user id
+--
+-- Also disable public signups in Supabase Auth -> Providers -> Email
+-- (defense in depth; owner-only policies already block other accounts).

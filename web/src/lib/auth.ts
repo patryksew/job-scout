@@ -7,7 +7,7 @@ export type OwnerCheck =
 
 /**
  * Returns true only for the single owner registered in `private.app_owner`
- * (see supabase/migrations/002_owner_only_access.sql). Fails closed on any error.
+ * (see supabase/migrations/001_initial_schema.sql). Fails closed on any error.
  */
 export async function isOwner(supabase: SupabaseClient): Promise<boolean> {
   const { data, error } = await supabase.rpc("is_owner");

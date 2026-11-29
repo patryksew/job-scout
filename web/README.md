@@ -7,8 +7,8 @@ A private, responsive web application (SSR) for browsing job offer recommendatio
 ### 1. Supabase Setup (Database + Authentication)
 
 1. Create a free project in [Supabase](https://supabase.com/dashboard).
-2. Open the **SQL Editor** and run the entire [`../supabase/migrations/001_initial_schema.sql`](../supabase/migrations/001_initial_schema.sql) file, followed by [`../supabase/migrations/002_owner_only_access.sql`](../supabase/migrations/002_owner_only_access.sql).
-   - These create the `public.offers` and `public.scan_runs` tables, indexes, and strict **Row Level Security (RLS)** policies: no access for `anon`; access (read + update of `user_status` and `user_status_updated_at` columns) is granted **exclusively to the single owner account** stored in `private.app_owner`.
+2. Open the **SQL Editor** and run the entire [`../supabase/migrations/001_initial_schema.sql`](../supabase/migrations/001_initial_schema.sql) file.
+   - It creates the `public.offers` and `public.scan_runs` tables, indexes, and strict **Row Level Security (RLS)** policies: no access for `anon`; access (read + update of `user_status` and `user_status_updated_at` columns) is granted **exclusively to the single owner account** stored in `private.app_owner`.
 3. Open **Authentication → Users → Add user → Create new user** and create your sole account (email + password, check **Auto Confirm User**).
 4. In the **SQL Editor**, register this account as the owner (one-time step):
    ```sql
