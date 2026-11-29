@@ -1,0 +1,736 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Activity,
+  BriefcaseBusiness,
+  Loader2,
+  LogOut,
+  Play,
+  RefreshCw,
+  SlidersHorizontal,
+} from "lucide-react";
+import {
+  getOfferSalaryRank,
+  getOfferScore,
+  normalizeOfferCities,
+} from "@/lib/format";
+import type {
+  GitHubWorkflowRunInfo,
+  OfferRow,
+  ScanRunRow,
+  UserStatus,
+} from "@/lib/types";
+import OfferCard from "./OfferCard";
+import ScanControlModal from "./ScanControlModal";
+import SourceHealthModal from "./SourceHealthModal";
+
+type StatusTab = UserStatus | "all";
+type DateRangeKey = "today" | "3d" | "7d" | "30d" | "all";
+type SortKey = "created_desc" | "score_desc" | "published_desc" | "salary_desc";
+
+const PAGE_SIZE = 30;
+
+interface OffersWorkspaceProps {
+  initialOffers: OfferRow[];
+  initialScanRuns: ScanRunRow[];
+  userEmail: string;
+}
+
+const STATUS_TABS: { key: StatusTab; label: string }[] = [
+  { key: "new", label: "Nowe" },
+  { key: "saved", label: "Zapisane" },
+  { key: "applied", label: "Aplikowałem" },
+  { key: "hidden", label: "Ukryte" },
+  { key: "all", label: "Wszystkie" },
+];
+
+const DATE_RANGES: { key: DateRangeKey; label: string }[] = [
+  { key: "today", label: "Dziś" },
+  { key: "3d", label: "3 dni" },
+  { key: "7d", label: "7 dni" },
+  { key: "30d", label: "30 dni" },
+  { key: "all", label: "Wszystko" },
+];
+
+function matchesDateRange(iso: string, range: DateRangeKey): boolean {
+  if (range === "all") return true;
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return false;
+
+  const now = new Date();
+  if (range === "today") {
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    return ts >= startOfToday;
+  }
+  const days = range === "3d" ? 3 : range === "7d" ? 7 : 30;
+  return ts >= Date.now() - days * 86_400_000;
+}
+
+export default function OffersWorkspace({
+  initialOffers,
+  initialScanRuns,
+  userEmail,
+}: OffersWorkspaceProps) {
+  const router = useRouter();
+
+  const [offers, setOffers] = useState<OfferRow[]>(initialOffers);
+  const [scanRuns, setScanRuns] = useState<ScanRunRow[]>(initialScanRuns);
+  const [workflowRun, setWorkflowRun] = useState<GitHubWorkflowRunInfo | null>(null);
+
+  // Filters & view state
+  const [statusTab, setStatusTab] = useState<StatusTab>("new");
+  const [dateRange, setDateRange] = useState<DateRangeKey>("30d");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [minScore, setMinScore] = useState<string>("all");
+  const [workplace, setWorkplace] = useState<string>("all");
+  const [city, setCity] = useState<string>("all");
+  const [source, setSource] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("created_desc");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+
+  // Modals & UI feedback
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [pendingIds, setPendingIds] = useState<Record<number, boolean>>({});
+  const [toast, setToast] = useState<string | null>(null);
+
+  const prevRunActiveRef = useRef(false);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const refreshOffersData = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/offers", { cache: "no-store" });
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (!res.ok) throw new Error("Refresh failed");
+      const data = (await res.json()) as {
+        offers: OfferRow[];
+        scanRuns: ScanRunRow[];
+      };
+      setOffers(data.offers);
+      setScanRuns(data.scanRuns);
+    } catch {
+      showToast("Nie udało się odświeżyć ofert.");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [router, showToast]);
+
+  const fetchWorkflowStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/scan", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { run: GitHubWorkflowRunInfo };
+      setWorkflowRun(data.run);
+
+      const isActive =
+        data.run.status === "queued" || data.run.status === "in_progress";
+      if (prevRunActiveRef.current && !isActive && data.run.status === "completed") {
+        await refreshOffersData();
+        showToast(
+          data.run.conclusion === "success"
+            ? "Skan zakończony — lista ofert została zaktualizowana."
+            : "Skan zakończył się z błędem. Sprawdź logi GitHub Actions."
+        );
+      }
+      prevRunActiveRef.current = isActive;
+    } catch {
+      // Ignore silent polling errors
+    }
+  }, [refreshOffersData, showToast]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/scan", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { run: GitHubWorkflowRunInfo } | null) => {
+        if (!cancelled && data?.run) {
+          setWorkflowRun(data.run);
+          prevRunActiveRef.current =
+            data.run.status === "queued" || data.run.status === "in_progress";
+        }
+      })
+      .catch(() => {
+        // Ignore silent initial check errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const isScanActive =
+    workflowRun?.status === "queued" || workflowRun?.status === "in_progress";
+
+  useEffect(() => {
+    if (!isScanActive) return;
+    const interval = setInterval(() => {
+      fetchWorkflowStatus();
+    }, 10_000);
+    return () => clearInterval(interval);
+  }, [isScanActive, fetchWorkflowStatus]);
+
+  // Derived filter option lists
+  const availableCities = useMemo(() => {
+    const set = new Set<string>();
+    for (const offer of offers) {
+      for (const c of normalizeOfferCities(offer.locations)) {
+        if (c !== "Nie podano") set.add(c);
+      }
+    }
+    return Array.from(set).sort((a, b) => {
+      if (a === "Warszawa") return -1;
+      if (b === "Warszawa") return 1;
+      return a.localeCompare(b, "pl");
+    });
+  }, [offers]);
+
+  const availableSources = useMemo(() => {
+    const set = new Set<string>();
+    for (const offer of offers) {
+      if (offer.source) set.add(offer.source);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [offers]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<StatusTab, number> = {
+      new: 0,
+      saved: 0,
+      applied: 0,
+      hidden: 0,
+      all: offers.length,
+    };
+    for (const o of offers) {
+      if (o.user_status in counts) {
+        counts[o.user_status] += 1;
+      }
+    }
+    return counts;
+  }, [offers]);
+
+  const activeAdvancedFilterCount = useMemo(() => {
+    let n = 0;
+    if (searchQuery.trim()) n += 1;
+    if (minScore !== "all") n += 1;
+    if (workplace !== "all") n += 1;
+    if (city !== "all") n += 1;
+    if (source !== "all") n += 1;
+    return n;
+  }, [searchQuery, minScore, workplace, city, source]);
+
+  const filteredOffers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const minScoreNum = minScore === "all" ? null : Number(minScore);
+
+    const list = offers.filter((offer) => {
+      if (statusTab !== "all" && offer.user_status !== statusTab) {
+        return false;
+      }
+      if (!matchesDateRange(offer.created_at, dateRange)) {
+        return false;
+      }
+      if (minScoreNum !== null && getOfferScore(offer) < minScoreNum) {
+        return false;
+      }
+      if (workplace !== "all" && offer.workplace_type !== workplace) {
+        return false;
+      }
+      if (city !== "all") {
+        const cities = normalizeOfferCities(offer.locations);
+        if (!cities.includes(city)) return false;
+      }
+      if (source !== "all" && offer.source !== source) {
+        return false;
+      }
+      if (q) {
+        const haystack = `${offer.title} ${offer.company} ${
+          offer.evaluation?.one_line_pitch ?? ""
+        }`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return list.sort((a, b) => {
+      const scoreA = getOfferScore(a);
+      const scoreB = getOfferScore(b);
+      const createdA = Date.parse(a.created_at) || 0;
+      const createdB = Date.parse(b.created_at) || 0;
+      const pubA = Date.parse(a.published_at || a.created_at) || 0;
+      const pubB = Date.parse(b.published_at || b.created_at) || 0;
+
+      if (sortBy === "score_desc") {
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        return createdB - createdA;
+      }
+      if (sortBy === "published_desc") {
+        if (pubB !== pubA) return pubB - pubA;
+        return scoreB - scoreA;
+      }
+      if (sortBy === "salary_desc") {
+        const salDiff = getOfferSalaryRank(b) - getOfferSalaryRank(a);
+        if (salDiff !== 0) return salDiff;
+        return scoreB - scoreA;
+      }
+      // created_desc
+      if (createdB !== createdA) return createdB - createdA;
+      return scoreB - scoreA;
+    });
+  }, [offers, statusTab, dateRange, searchQuery, minScore, workplace, city, source, sortBy]);
+
+  const visibleOffers = useMemo(
+    () => filteredOffers.slice(0, visibleLimit),
+    [filteredOffers, visibleLimit]
+  );
+
+  function resetAllFilters() {
+    setDateRange("all");
+    setSearchQuery("");
+    setMinScore("all");
+    setWorkplace("all");
+    setCity("all");
+    setSource("all");
+    setSortBy("created_desc");
+    setVisibleLimit(PAGE_SIZE);
+  }
+
+  async function handleStatusChange(offerId: number, nextStatus: UserStatus) {
+    const previous = offers.find((o) => o.id === offerId);
+    if (!previous) return;
+
+    // Optimistic update
+    const updatedAt = new Date().toISOString();
+    setPendingIds((prev) => ({ ...prev, [offerId]: true }));
+    setOffers((prev) =>
+      prev.map((o) =>
+        o.id === offerId
+          ? { ...o, user_status: nextStatus, user_status_updated_at: updatedAt }
+          : o
+      )
+    );
+
+    try {
+      const res = await fetch(`/api/offers/${offerId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_status: nextStatus }),
+      });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (!res.ok) {
+        throw new Error("Update failed");
+      }
+
+      const labelMap: Record<UserStatus, string> = {
+        new: "Przywrócono do Nowych",
+        saved: "Dodano do Zapisanych",
+        applied: "Oznaczono jako Aplikowałem",
+        hidden: "Ukryto ofertę",
+      };
+      showToast(labelMap[nextStatus]);
+    } catch {
+      // Rollback on error
+      setOffers((prev) => prev.map((o) => (o.id === offerId ? previous : o)));
+      showToast("Nie udało się zapisać statusu. Spróbuj ponownie.");
+    } finally {
+      setPendingIds((prev) => {
+        const next = { ...prev };
+        delete next[offerId];
+        return next;
+      });
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              <BriefcaseBusiness size={17} />
+            </span>
+            <div className="brand-text">
+              <h1 className="brand-title">Job-Scout</h1>
+              <span className="brand-sub">{userEmail}</span>
+            </div>
+          </div>
+
+          <div className="topbar-actions">
+            <button
+              id="open-scan-btn"
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setScanOpen(true)}
+            >
+              {isScanActive ? (
+                <Loader2 size={15} className="spin" aria-hidden="true" />
+              ) : (
+                <Play size={15} aria-hidden="true" />
+              )}
+              <span>{isScanActive ? "Skan trwa..." : "Skanuj"}</span>
+            </button>
+
+            <button
+              id="open-health-btn"
+              type="button"
+              className="btn"
+              title="Kondycja źródeł"
+              onClick={() => setHealthOpen(true)}
+            >
+              <Activity size={16} aria-hidden="true" />
+              <span className="btn-label-desktop">Źródła</span>
+            </button>
+
+            <button
+              id="refresh-offers-btn"
+              type="button"
+              className="btn btn-icon-only"
+              title="Odśwież oferty"
+              aria-label="Odśwież oferty"
+              disabled={refreshing}
+              onClick={refreshOffersData}
+            >
+              <RefreshCw
+                size={16}
+                className={refreshing ? "spin" : ""}
+                aria-hidden="true"
+              />
+            </button>
+
+            <button
+              id="logout-btn"
+              type="button"
+              className="btn btn-icon-only"
+              title="Wyloguj"
+              aria-label="Wyloguj"
+              onClick={handleLogout}
+            >
+              <LogOut size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="main-container">
+        {isScanActive && (
+          <div className="scan-banner" role="status">
+            <div className="scan-banner-left">
+              <Loader2 size={16} className="spin" aria-hidden="true" />
+              <span>
+                {workflowRun?.status === "queued"
+                  ? "Skan czeka w kolejce GitHub Actions..."
+                  : "Trwa skanowanie portali i ocena LLM..."}
+              </span>
+            </div>
+            {workflowRun?.html_url && (
+              <a
+                href={workflowRun.html_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="scan-banner-link"
+              >
+                Logi →
+              </a>
+            )}
+          </div>
+        )}
+
+        <nav className="tabs-scroll" aria-label="Status ofert">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              className="tab-pill"
+              aria-pressed={statusTab === tab.key}
+              onClick={() => {
+                setStatusTab(tab.key);
+                setVisibleLimit(PAGE_SIZE);
+              }}
+            >
+              <span>{tab.label}</span>
+              <span className="tab-count">{statusCounts[tab.key]}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="toolbar-row">
+          <div className="date-pills" role="group" aria-label="Zakres dat skanu">
+            {DATE_RANGES.map((dr) => (
+              <button
+                key={dr.key}
+                type="button"
+                className="date-pill"
+                aria-pressed={dateRange === dr.key}
+                onClick={() => {
+                  setDateRange(dr.key);
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+              >
+                {dr.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="toolbar-right">
+            <button
+              id="toggle-filters-btn"
+              type="button"
+              className="btn"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              <span>Filtry</span>
+              {activeAdvancedFilterCount > 0 && (
+                <span className="filter-badge">{activeAdvancedFilterCount}</span>
+              )}
+            </button>
+
+            <select
+              id="sort-offers-select"
+              aria-label="Sortowanie ofert"
+              className="sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+            >
+              <option value="created_desc">Najnowsze (data skanu)</option>
+              <option value="score_desc">Dopasowanie (najwyższe)</option>
+              <option value="published_desc">Data publikacji</option>
+              <option value="salary_desc">Wynagrodzenie (najwyższe)</option>
+            </select>
+          </div>
+        </div>
+
+        {filtersOpen && (
+          <section className="filters-panel" aria-label="Filtry szczegółowe">
+            <div className="field">
+              <label htmlFor="filter-search">Szukaj</label>
+              <input
+                id="filter-search"
+                type="search"
+                placeholder="Stanowisko, firma..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="filter-score">Minimalne dopasowanie</label>
+              <select
+                id="filter-score"
+                value={minScore}
+                onChange={(e) => {
+                  setMinScore(e.target.value);
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+              >
+                <option value="all">Wszystkie</option>
+                <option value="10">10/10</option>
+                <option value="9">≥ 9/10</option>
+                <option value="8">≥ 8/10</option>
+                <option value="7">≥ 7/10</option>
+                <option value="6">≥ 6/10</option>
+                <option value="5">≥ 5/10</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="filter-workplace">Tryb pracy</label>
+              <select
+                id="filter-workplace"
+                value={workplace}
+                onChange={(e) => {
+                  setWorkplace(e.target.value);
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+              >
+                <option value="all">Wszystkie</option>
+                <option value="remote">Zdalna (remote)</option>
+                <option value="hybrid">Hybrydowa (hybrid)</option>
+                <option value="onsite">Stacjonarna (onsite)</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="filter-city">Miasto</label>
+              <select
+                id="filter-city"
+                value={city}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+              >
+                <option value="all">Wszystkie</option>
+                {availableCities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="filter-source">Portal</label>
+              <select
+                id="filter-source"
+                value={source}
+                onChange={(e) => {
+                  setSource(e.target.value);
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+              >
+                <option value="all">Wszystkie</option>
+                {availableSources.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filters-footer">
+              <span>
+                Pasuje: <strong className="mono-num">{filteredOffers.length}</strong> ofert
+              </span>
+              <button
+                type="button"
+                className="btn"
+                onClick={resetAllFilters}
+              >
+                Resetuj filtry
+              </button>
+            </div>
+          </section>
+        )}
+
+        <div className="results-bar">
+          <span>
+            Wyświetlane:{" "}
+            <strong className="mono-num">
+              {visibleOffers.length} / {filteredOffers.length}
+            </strong>
+          </span>
+          {dateRange !== "all" && filteredOffers.length === 0 && statusCounts[statusTab] > 0 && (
+            <button
+              type="button"
+              className="date-pill"
+              onClick={() => setDateRange("all")}
+              style={{ color: "var(--accent-ink)" }}
+            >
+              Pokaż cały okres ({statusCounts[statusTab]})
+            </button>
+          )}
+        </div>
+
+        {visibleOffers.length === 0 ? (
+          <div className="empty-state">
+            <h3>Brak ofert dla wybranych filtrów</h3>
+            <p>
+              {statusCounts[statusTab] > 0
+                ? "W tej zakładce są oferty, ale zostały ukryte przez filtr daty lub kryteria szczegółowe."
+                : "Nie ma jeszcze ofert w tej kategorii."}
+            </p>
+            {(dateRange !== "all" || activeAdvancedFilterCount > 0) && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={resetAllFilters}
+              >
+                Pokaż wszystkie w tej zakładce
+              </button>
+            )}
+          </div>
+        ) : (
+          <section className="offers-list" aria-label="Lista rekomendowanych ofert">
+            {visibleOffers.map((offer) => (
+              <OfferCard
+                key={offer.id}
+                offer={offer}
+                pending={Boolean(pendingIds[offer.id])}
+                onStatusChange={handleStatusChange}
+              />
+            ))}
+          </section>
+        )}
+
+        {filteredOffers.length > visibleOffers.length && (
+          <div className="load-more-wrap">
+            <button
+              id="load-more-btn"
+              type="button"
+              className="btn"
+              onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
+            >
+              Pokaż więcej (pozostało{" "}
+              <span className="mono-num">
+                {filteredOffers.length - visibleOffers.length}
+              </span>
+              )
+            </button>
+          </div>
+        )}
+      </main>
+
+      {healthOpen && (
+        <SourceHealthModal
+          runs={scanRuns}
+          onClose={() => setHealthOpen(false)}
+        />
+      )}
+
+      {scanOpen && (
+        <ScanControlModal
+          workflowRun={workflowRun}
+          onClose={() => setScanOpen(false)}
+          onDispatched={() => {
+            prevRunActiveRef.current = true;
+            setWorkflowRun((prev) => ({
+              ...(prev ?? { configured: true }),
+              configured: true,
+              status: "queued",
+            }));
+            showToast("Skan uruchomiony w GitHub Actions!");
+            setTimeout(() => {
+              fetchWorkflowStatus();
+            }, 4000);
+          }}
+        />
+      )}
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

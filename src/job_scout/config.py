@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +31,39 @@ class Settings(BaseSettings):
     db_path: Path = Path("data/jobs.db")
     rejected_log_path: Path = Path("data/rejected_log.jsonl")
     reports_dir: Path = Path("reports")
+
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    generate_file_reports: bool | None = None
+
+    @field_validator("generate_file_reports", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
+
+    @property
+    def use_supabase(self) -> bool:
+        """Return True when both Supabase URL and service role key are configured."""
+        return bool(self.supabase_url.strip() and self.supabase_service_role_key.strip())
+
+    @property
+    def should_generate_file_reports(self) -> bool:
+        """Generate Markdown/HTML report files by default for SQLite, disabled by default for Supabase."""
+        if self.generate_file_reports is not None:
+            return self.generate_file_reports
+        return not self.use_supabase
+
+    def require_supabase(self) -> tuple[str, str]:
+        """Validate and return (supabase_url, supabase_service_role_key)."""
+        url = self.supabase_url.strip().rstrip("/")
+        key = self.supabase_service_role_key.strip()
+        if not url or not key:
+            raise ValueError(
+                "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for Supabase operations."
+            )
+        return url, key
 
     def require_api_key(self) -> str:
         """Validate that LLM_API_KEY is configured before running Stage 2 evaluation."""
