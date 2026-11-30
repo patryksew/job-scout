@@ -1,14 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Activity,
   BriefcaseBusiness,
+  FlaskConical,
   Loader2,
+  Lock,
+  LogIn,
   LogOut,
   Play,
   RefreshCw,
+  RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
 import {
@@ -16,6 +21,7 @@ import {
   getOfferScore,
   normalizeOfferCities,
 } from "@/lib/format";
+import { createMockWorkspaceData } from "@/lib/mockData";
 import type {
   GitHubWorkflowRunInfo,
   OfferRow,
@@ -35,7 +41,8 @@ const PAGE_SIZE = 30;
 interface OffersWorkspaceProps {
   initialOffers: OfferRow[];
   initialScanRuns: ScanRunRow[];
-  userEmail: string;
+  mode: "demo" | "live";
+  userEmail?: string;
 }
 
 const STATUS_TABS: { key: StatusTab; label: string }[] = [
@@ -61,7 +68,11 @@ function matchesDateRange(iso: string, range: DateRangeKey): boolean {
 
   const now = new Date();
   if (range === "today") {
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime();
     return ts >= startOfToday;
   }
   const days = range === "3d" ? 3 : range === "7d" ? 7 : 30;
@@ -71,9 +82,11 @@ function matchesDateRange(iso: string, range: DateRangeKey): boolean {
 export default function OffersWorkspace({
   initialOffers,
   initialScanRuns,
+  mode,
   userEmail,
 }: OffersWorkspaceProps) {
   const router = useRouter();
+  const isDemo = mode === "demo";
 
   const [offers, setOffers] = useState<OfferRow[]>(initialOffers);
   const [scanRuns, setScanRuns] = useState<ScanRunRow[]>(initialScanRuns);
@@ -111,6 +124,7 @@ export default function OffersWorkspace({
   }, [toast]);
 
   const refreshOffersData = useCallback(async () => {
+    if (isDemo) return;
     setRefreshing(true);
     try {
       const res = await fetch("/api/offers", { cache: "no-store" });
@@ -130,9 +144,10 @@ export default function OffersWorkspace({
     } finally {
       setRefreshing(false);
     }
-  }, [router, showToast]);
+  }, [isDemo, router, showToast]);
 
   const fetchWorkflowStatus = useCallback(async () => {
+    if (isDemo) return;
     try {
       const res = await fetch("/api/scan", { cache: "no-store" });
       if (!res.ok) return;
@@ -153,9 +168,10 @@ export default function OffersWorkspace({
     } catch {
       // Ignore silent polling errors
     }
-  }, [refreshOffersData, showToast]);
+  }, [isDemo, refreshOffersData, showToast]);
 
   useEffect(() => {
+    if (isDemo) return;
     let cancelled = false;
     fetch("/api/scan", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -172,10 +188,11 @@ export default function OffersWorkspace({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isDemo]);
 
   const isScanActive =
-    workflowRun?.status === "queued" || workflowRun?.status === "in_progress";
+    !isDemo &&
+    (workflowRun?.status === "queued" || workflowRun?.status === "in_progress");
 
   useEffect(() => {
     if (!isScanActive) return;
@@ -310,12 +327,48 @@ export default function OffersWorkspace({
     setVisibleLimit(PAGE_SIZE);
   }
 
+  function resetDemoData() {
+    const fresh = createMockWorkspaceData();
+    setOffers(fresh.offers);
+    setScanRuns(fresh.scanRuns);
+    setStatusTab("new");
+    setDateRange("30d");
+    setSearchQuery("");
+    setMinScore("all");
+    setWorkplace("all");
+    setCity("all");
+    setSource("all");
+    setSortBy("created_desc");
+    setVisibleLimit(PAGE_SIZE);
+    showToast("Przywrócono początkowe dane demo.");
+  }
+
   async function handleStatusChange(offerId: number, nextStatus: UserStatus) {
     const previous = offers.find((o) => o.id === offerId);
     if (!previous) return;
 
-    // Optimistic update
     const updatedAt = new Date().toISOString();
+
+    if (isDemo) {
+      setOffers((prev) =>
+        prev.map((o) =>
+          o.id === offerId
+            ? { ...o, user_status: nextStatus, user_status_updated_at: updatedAt }
+            : o
+        )
+      );
+
+      const labelMap: Record<UserStatus, string> = {
+        new: "Przywrócono do Nowych (tylko w tej sesji)",
+        saved: "Dodano do Zapisanych (tylko w tej sesji)",
+        applied: "Oznaczono jako Aplikowałem (tylko w tej sesji)",
+        hidden: "Ukryto ofertę (tylko w tej sesji)",
+      };
+      showToast(labelMap[nextStatus]);
+      return;
+    }
+
+    // Optimistic update in live mode
     setPendingIds((prev) => ({ ...prev, [offerId]: true }));
     setOffers((prev) =>
       prev.map((o) =>
@@ -362,7 +415,7 @@ export default function OffersWorkspace({
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 
@@ -375,25 +428,45 @@ export default function OffersWorkspace({
               <BriefcaseBusiness size={17} />
             </span>
             <div className="brand-text">
-              <h1 className="brand-title">Job-Scout</h1>
-              <span className="brand-sub">{userEmail}</span>
+              <div className="brand-title-row">
+                <h1 className="brand-title">Job-Scout</h1>
+                {isDemo && <span className="demo-badge">DEMO</span>}
+              </div>
+              <span className="brand-sub">
+                {isDemo
+                  ? "Przykładowe oferty · podgląd publiczny"
+                  : userEmail ?? "Zalogowany użytkownik"}
+              </span>
             </div>
           </div>
 
           <div className="topbar-actions">
-            <button
-              id="open-scan-btn"
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setScanOpen(true)}
-            >
-              {isScanActive ? (
-                <Loader2 size={15} className="spin" aria-hidden="true" />
-              ) : (
-                <Play size={15} aria-hidden="true" />
-              )}
-              <span>{isScanActive ? "Skan trwa..." : "Skanuj"}</span>
-            </button>
+            {isDemo ? (
+              <button
+                id="open-scan-btn"
+                type="button"
+                className="btn btn-demo-disabled"
+                title="Skanowanie jest wyłączone w trybie demo"
+                onClick={() => setScanOpen(true)}
+              >
+                <Lock size={14} aria-hidden="true" />
+                <span className="btn-label-desktop">Skanuj</span>
+              </button>
+            ) : (
+              <button
+                id="open-scan-btn"
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setScanOpen(true)}
+              >
+                {isScanActive ? (
+                  <Loader2 size={15} className="spin" aria-hidden="true" />
+                ) : (
+                  <Play size={15} aria-hidden="true" />
+                )}
+                <span>{isScanActive ? "Skan trwa..." : "Skanuj"}</span>
+              </button>
+            )}
 
             <button
               id="open-health-btn"
@@ -406,38 +479,81 @@ export default function OffersWorkspace({
               <span className="btn-label-desktop">Źródła</span>
             </button>
 
-            <button
-              id="refresh-offers-btn"
-              type="button"
-              className="btn btn-icon-only"
-              title="Odśwież oferty"
-              aria-label="Odśwież oferty"
-              disabled={refreshing}
-              onClick={refreshOffersData}
-            >
-              <RefreshCw
-                size={16}
-                className={refreshing ? "spin" : ""}
-                aria-hidden="true"
-              />
-            </button>
+            {isDemo ? (
+              <>
+                <button
+                  id="reset-demo-btn"
+                  type="button"
+                  className="btn btn-icon-only"
+                  title="Przywróć początkowe dane demo"
+                  aria-label="Przywróć początkowe dane demo"
+                  onClick={resetDemoData}
+                >
+                  <RotateCcw size={16} aria-hidden="true" />
+                </button>
 
-            <button
-              id="logout-btn"
-              type="button"
-              className="btn btn-icon-only"
-              title="Wyloguj"
-              aria-label="Wyloguj"
-              onClick={handleLogout}
-            >
-              <LogOut size={16} aria-hidden="true" />
-            </button>
+                <Link
+                  id="login-link-btn"
+                  href="/login"
+                  className="btn btn-primary"
+                  title="Zaloguj się jako właściciel"
+                >
+                  <LogIn size={15} aria-hidden="true" />
+                  <span>Zaloguj się</span>
+                </Link>
+              </>
+            ) : (
+              <>
+                <button
+                  id="refresh-offers-btn"
+                  type="button"
+                  className="btn btn-icon-only"
+                  title="Odśwież oferty"
+                  aria-label="Odśwież oferty"
+                  disabled={refreshing}
+                  onClick={refreshOffersData}
+                >
+                  <RefreshCw
+                    size={16}
+                    className={refreshing ? "spin" : ""}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <button
+                  id="logout-btn"
+                  type="button"
+                  className="btn btn-icon-only"
+                  title="Wyloguj"
+                  aria-label="Wyloguj"
+                  onClick={handleLogout}
+                >
+                  <LogOut size={16} aria-hidden="true" />
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>
 
       <main className="main-container">
-        {isScanActive && (
+        {isDemo && (
+          <div className="demo-banner" role="status">
+            <div className="demo-banner-left">
+              <FlaskConical size={16} aria-hidden="true" className="demo-banner-icon" />
+              <span>
+                <strong>Tryb demo</strong> — wyświetlane oferty i rekomendacje AI są
+                przykładowe, a zmiany statusów zapisują się tylko w tej sesji.{" "}
+                <Link href="/login" className="demo-banner-link">
+                  Zaloguj się jako właściciel
+                </Link>
+                , aby zobaczyć własne oferty.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {!isDemo && isScanActive && (
           <div className="scan-banner" role="status">
             <div className="scan-banner-left">
               <Loader2 size={16} className="spin" aria-hidden="true" />
@@ -709,6 +825,7 @@ export default function OffersWorkspace({
 
       {scanOpen && (
         <ScanControlModal
+          demoMode={isDemo}
           workflowRun={workflowRun}
           onClose={() => setScanOpen(false)}
           onDispatched={() => {

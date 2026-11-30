@@ -34,10 +34,11 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
+  const isPublicRoute = pathname === "/" || pathname === "/login";
   const isLoginRoute = pathname === "/login";
   const isApiRoute = pathname.startsWith("/api/");
 
-  if (!user && !isLoginRoute) {
+  if (!user && !isPublicRoute) {
     if (isApiRoute) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

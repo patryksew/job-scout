@@ -1,30 +1,30 @@
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { fetchWorkspaceData } from "@/lib/queries";
 import { isOwner } from "@/lib/auth";
+import { createMockWorkspaceData } from "@/lib/mockData";
 import OffersWorkspace from "@/components/OffersWorkspace";
+import SignOutButton from "@/components/SignOutButton";
 
 export const dynamic = "force-dynamic";
+
+function renderDemoWorkspace() {
+  const { offers, scanRuns } = createMockWorkspaceData();
+  return (
+    <OffersWorkspace
+      key="demo"
+      initialOffers={offers}
+      initialScanRuns={scanRuns}
+      mode="demo"
+    />
+  );
+}
 
 export default async function HomePage() {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   ) {
-    return (
-      <main className="login-shell">
-        <section className="login-card">
-          <h1 style={{ margin: "0 0 0.5rem", fontSize: "1.2rem" }}>
-            Brak konfiguracji Supabase
-          </h1>
-          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ink-secondary)" }}>
-            Ustaw zmienne <code>NEXT_PUBLIC_SUPABASE_URL</code> oraz{" "}
-            <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> w <code>.env.local</code> lub w
-            ustawieniach projektu Vercel.
-          </p>
-        </section>
-      </main>
-    );
+    return renderDemoWorkspace();
   }
 
   const supabase = await createClient();
@@ -33,7 +33,7 @@ export default async function HomePage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    return renderDemoWorkspace();
   }
 
   if (!(await isOwner(supabase))) {
@@ -42,8 +42,10 @@ export default async function HomePage() {
         <section className="login-card">
           <h1 style={{ margin: "0 0 0.5rem", fontSize: "1.2rem" }}>Brak dostępu</h1>
           <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ink-secondary)" }}>
-            To konto nie jest właścicielem tej instancji Job-Scout.
+            To konto ({user.email ?? "zalogowany użytkownik"}) nie jest właścicielem
+            tej instancji Job-Scout.
           </p>
+          <SignOutButton label="Wyloguj się i wróć do demo" />
         </section>
       </main>
     );
@@ -59,7 +61,10 @@ export default async function HomePage() {
           <h1 style={{ margin: "0 0 0.5rem", fontSize: "1.2rem" }}>
             Błąd odczytu danych z Supabase
           </h1>
-          <div className="error-box">Nie udało się pobrać danych. Szczegóły w logach serwera.</div>
+          <div className="error-box">
+            Nie udało się pobrać danych. Szczegóły w logach serwera.
+          </div>
+          <SignOutButton />
         </section>
       </main>
     );
@@ -67,8 +72,10 @@ export default async function HomePage() {
 
   return (
     <OffersWorkspace
+      key="live"
       initialOffers={offers}
       initialScanRuns={scanRuns}
+      mode="live"
       userEmail={user.email ?? "Zalogowany użytkownik"}
     />
   );

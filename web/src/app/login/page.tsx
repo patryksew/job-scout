@@ -1,4 +1,5 @@
-import { BriefcaseBusiness } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, BriefcaseBusiness } from "lucide-react";
 import LoginForm from "./LoginForm";
 
 export default async function LoginPage({
@@ -8,6 +9,10 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const nextPath = typeof params.next === "string" ? params.next : "/";
+  const supabaseConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
 
   return (
     <main className="login-shell">
@@ -18,10 +23,27 @@ export default async function LoginPage({
           </span>
           <div>
             <h1>Job-Scout</h1>
-            <p>Zaloguj się, aby przeglądać rekomendacje ofert.</p>
+            <p>Zaloguj się jako właściciel, aby zobaczyć prywatne oferty.</p>
           </div>
         </div>
-        <LoginForm nextPath={nextPath} />
+
+        {!supabaseConfigured ? (
+          <div className="info-box">
+            <strong>Brak konfiguracji Supabase.</strong> Logowanie jest niedostępne
+            bez zmiennych <code>NEXT_PUBLIC_SUPABASE_URL</code> oraz{" "}
+            <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>. Możesz korzystać z wersji
+            demo na stronie głównej.
+          </div>
+        ) : (
+          <LoginForm nextPath={nextPath} />
+        )}
+
+        <div style={{ marginTop: "1rem", textAlign: "center" }}>
+          <Link href="/" className="btn" style={{ width: "100%" }}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            Wróć do wersji demo
+          </Link>
+        </div>
       </section>
     </main>
   );

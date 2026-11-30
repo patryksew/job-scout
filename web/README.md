@@ -1,6 +1,13 @@
-# Job-Scout Web App (Next.js SSR + Supabase + Vercel)
+# Job-Scout Web App (Next.js SSR + Public Demo + Supabase + Vercel)
 
-A private, responsive web application (SSR) for browsing job offer recommendations on mobile and desktop, tracking statuses (`New`, `Saved`, `Applied`, `Hidden`), monitoring source health, and triggering scans in GitHub Actions.
+A responsive web application (SSR) for browsing job offer recommendations on mobile and desktop, tracking statuses (`New`, `Saved`, `Applied`, `Hidden`), monitoring source health, and triggering scans in GitHub Actions.
+
+## Access & Demo Mode Behavior
+
+- **Unauthenticated visitors (`/`):** Immediately see a standalone interactive **Demo Mode** powered by mock Polish IT offers and scan statistics ([`src/lib/mockData.ts`](src/lib/mockData.ts)), with in-browser status changes and a disabled scan modal. No database data is exposed.
+- **Owner sign-in (`/login`):** After signing in with the owner account registered in `private.app_owner`, `/` loads the live workspace backed by Supabase and enables persistent status updates and GitHub Actions scan triggering.
+- **Logged-in non-owner accounts:** See an **Access Denied** screen (`Brak dostępu`) with a sign-out button back to the demo.
+- **Local development without Supabase env vars:** Falls back to Demo Mode automatically even without `.env.local`.
 
 ## Step-by-Step Deployment Guide ($0/month)
 
@@ -76,8 +83,10 @@ The migration is idempotent (`on_conflict=source,external_id`) and does not over
 
 ```bash
 cd web
-cp .env.local.example .env.local
-# Fill in the variables in .env.local
 npm install
+
+# Optional: configure Supabase & GitHub Actions for live owner mode
+# cp .env.local.example .env.local
+
 npm run dev
 ```
