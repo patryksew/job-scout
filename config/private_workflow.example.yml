@@ -36,10 +36,17 @@ permissions:
 
 jobs:
   scan:
-    # Replace <YOUR_GITHUB_USERNAME>/<PUBLIC_REPO> with your public job-scout repo:
-    uses: <YOUR_GITHUB_USERNAME>/job-scout/.github/workflows/daily_scan.yml@master
+    # Pin both the reusable workflow and `code_ref` to a specific full commit SHA
+    # (never `@master`) so an accidental or unauthorized change in the public repo
+    # cannot execute with your private repository secrets.
+    uses: <YOUR_GITHUB_USERNAME>/job-scout/.github/workflows/daily_scan.yml@<FULL_COMMIT_SHA>
     with:
       dry_run: ${{ inputs.dry_run || false }}
       limit: ${{ inputs.limit || '' }}
       source: ${{ inputs.source || '' }}
-    secrets: inherit
+      code_ref: <FULL_COMMIT_SHA>
+    # Pass only the required secrets explicitly instead of `secrets: inherit`.
+    secrets:
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

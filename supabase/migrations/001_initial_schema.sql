@@ -105,6 +105,11 @@ GRANT SELECT ON public.scan_runs TO authenticated;
 ALTER TABLE public.offers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.scan_runs ENABLE ROW LEVEL SECURITY;
 
+-- Drop any legacy permissive policies from earlier schema revisions
+DROP POLICY IF EXISTS "authenticated_read_offers" ON public.offers;
+DROP POLICY IF EXISTS "authenticated_update_offer_status" ON public.offers;
+DROP POLICY IF EXISTS "authenticated_read_scan_runs" ON public.scan_runs;
+
 DROP POLICY IF EXISTS "owner_read_offers" ON public.offers;
 CREATE POLICY "owner_read_offers"
     ON public.offers

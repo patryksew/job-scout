@@ -100,7 +100,7 @@ This repository keeps **100% of the source code and reusable workflow** ([`.gith
 1. Create a **private** GitHub repository containing:
    - `config/profile.yaml` and `config/base_cv.md`
    - `data/` and `reports/`
-   - `.github/workflows/daily_scan.yml` copied from [`config/private_workflow.example.yml`](config/private_workflow.example.yml) (updating `uses:` to `<your-username>/job-scout/.github/workflows/daily_scan.yml@master`).
+   - `.github/workflows/daily_scan.yml` copied from [`config/private_workflow.example.yml`](config/private_workflow.example.yml) (pinning both `uses:` and `code_ref:` to a full commit SHA of `<your-username>/job-scout`, and passing only the required secrets explicitly).
 2. In the **private** repository's **Settings → Secrets and variables → Actions**:
    - Add **Secret** `LLM_API_KEY` (required).
    - Optionally add **Variables** `LLM_BASE_URL`, `LLM_MODEL`, `LLM_RPM_DELAY`, `LLM_REASONING_EFFORT`, `LLM_CONCURRENCY`.
