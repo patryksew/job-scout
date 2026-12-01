@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS private.app_owner (
 );
 REVOKE ALL ON private.app_owner FROM PUBLIC;
 REVOKE ALL ON private.app_owner FROM anon, authenticated;
+ALTER TABLE private.app_owner ENABLE ROW LEVEL SECURITY;
 
 -- Owner check used by RLS policies and by the web app (supabase.rpc('is_owner')).
 CREATE OR REPLACE FUNCTION public.is_owner()
