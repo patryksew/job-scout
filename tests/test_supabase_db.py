@@ -269,3 +269,31 @@ def test_cli_migrate_supabase_parser() -> None:
     assert args.db_path == Path("data/jobs.db")
     assert args.batch_size == 100
     assert args.dry_run is True
+
+
+def test_supabase_secret_key_headers_and_env_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://demo.supabase.co")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_test_123")
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+
+    cfg = Settings(_env_file=None)
+    assert cfg.use_supabase is True
+    assert cfg.require_supabase() == ("https://demo.supabase.co", "sb_secret_test_123")
+
+    captured_headers: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_headers.append(dict(request.headers))
+        return httpx.Response(200, json=[])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    db = SupabaseDatabaseManager("https://demo.supabase.co", "sb_secret_test_123", client=client)
+    try:
+        db.is_duplicate(_sample_offer())
+        assert len(captured_headers) == 2
+        for hdrs in captured_headers:
+            assert hdrs.get("apikey") == "sb_secret_test_123"
+            assert "authorization" not in {k.lower() for k in hdrs}
+    finally:
+        db.close()
+        client.close()

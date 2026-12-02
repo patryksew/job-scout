@@ -11,7 +11,8 @@ export default async function LoginPage({
   const nextPath = typeof params.next === "string" ? params.next : "/";
   const supabaseConfigured = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
   );
 
   return (
@@ -31,7 +32,7 @@ export default async function LoginPage({
           <div className="info-box">
             <strong>Brak konfiguracji Supabase.</strong> Logowanie jest niedostępne
             bez zmiennych <code>NEXT_PUBLIC_SUPABASE_URL</code> oraz{" "}
-            <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>. Możesz korzystać z wersji
+            <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>. Możesz korzystać z wersji
             demo na stronie głównej.
           </div>
         ) : (

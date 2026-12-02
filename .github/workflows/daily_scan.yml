@@ -110,7 +110,7 @@ jobs:
           LLM_REASONING_EFFORT: ${{ vars.LLM_REASONING_EFFORT || 'low' }}
           LLM_CONCURRENCY: ${{ vars.LLM_CONCURRENCY || '10' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GENERATE_FILE_REPORTS: ${{ vars.GENERATE_FILE_REPORTS }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_LIMIT: ${{ inputs.limit }}

@@ -80,10 +80,12 @@ class SupabaseDatabaseManager:
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         headers = {
             "apikey": self.service_role_key,
-            "Authorization": f"Bearer {self.service_role_key}",
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
+        # New opaque keys (sb_secret_...) must NOT be sent in Authorization: Bearer (not JWTs).
+        if not self.service_role_key.startswith(("sb_secret_", "sb_publishable_")):
+            headers["Authorization"] = f"Bearer {self.service_role_key}"
         if extra:
             headers.update(extra)
         return headers

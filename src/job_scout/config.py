@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,7 +33,10 @@ class Settings(BaseSettings):
     reports_dir: Path = Path("reports")
 
     supabase_url: str = ""
-    supabase_service_role_key: str = ""
+    supabase_service_role_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"),
+    )
     generate_file_reports: bool | None = None
 
     @field_validator("generate_file_reports", mode="before")
@@ -45,7 +48,7 @@ class Settings(BaseSettings):
 
     @property
     def use_supabase(self) -> bool:
-        """Return True when both Supabase URL and service role key are configured."""
+        """Return True when both Supabase URL and secret key are configured."""
         return bool(self.supabase_url.strip() and self.supabase_service_role_key.strip())
 
     @property
@@ -56,12 +59,12 @@ class Settings(BaseSettings):
         return not self.use_supabase
 
     def require_supabase(self) -> tuple[str, str]:
-        """Validate and return (supabase_url, supabase_service_role_key)."""
+        """Validate and return (supabase_url, supabase_secret_key)."""
         url = self.supabase_url.strip().rstrip("/")
         key = self.supabase_service_role_key.strip()
         if not url or not key:
             raise ValueError(
-                "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for Supabase operations."
+                "SUPABASE_URL and SUPABASE_SECRET_KEY are required for Supabase operations."
             )
         return url, key
 
