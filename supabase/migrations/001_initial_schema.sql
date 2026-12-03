@@ -102,6 +102,8 @@ REVOKE ALL ON public.offers, public.scan_runs FROM authenticated;
 GRANT SELECT ON public.offers TO authenticated;
 GRANT UPDATE (user_status, user_status_updated_at) ON public.offers TO authenticated;
 GRANT SELECT ON public.scan_runs TO authenticated;
+GRANT ALL ON public.offers, public.scan_runs TO service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
 
 ALTER TABLE public.offers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.scan_runs ENABLE ROW LEVEL SECURITY;
