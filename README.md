@@ -100,7 +100,7 @@ This repository keeps **100% of the source code and reusable workflow** ([`.gith
 1. Create a **private** GitHub repository containing:
    - `config/profile.yaml` and `config/base_cv.md`
    - `data/` and `reports/`
-   - `.github/workflows/daily_scan.yml` copied from [`config/private_workflow.example.yml`](config/private_workflow.example.yml) (updating `uses:` to `<your-username>/job-scout/.github/workflows/daily_scan.yml@master`).
+   - `.github/workflows/daily_scan.yml` copied from [`config/private_workflow.example.yml`](config/private_workflow.example.yml) (pinning both `uses:` and `code_ref:` to a full commit SHA of `<your-username>/job-scout`, and passing only the required secrets explicitly).
 2. In the **private** repository's **Settings → Secrets and variables → Actions**:
    - Add **Secret** `LLM_API_KEY` (required).
    - Optionally add **Variables** `LLM_BASE_URL`, `LLM_MODEL`, `LLM_RPM_DELAY`, `LLM_REASONING_EFFORT`, `LLM_CONCURRENCY`.
@@ -122,20 +122,34 @@ job-scout/
 ├── data/.gitkeep                      # Local/private SQLite DB & rejection log directory
 ├── reports/.gitkeep                   # Local/private Markdown & HTML reports directory
 ├── src/job_scout/
-│   ├── cli.py                         # CLI commands (run, stats, report)
+│   ├── cli.py                         # CLI commands (run, stats, report, migrate-supabase)
 │   ├── config.py                      # .env settings & profile.yaml loader
-│   ├── database.py                    # SQLite storage, 30-day fingerprint dedup & audit log
+│   ├── database.py                    # SQLite storage, 30-day fingerprint dedup & backend factory
+│   ├── supabase_db.py                 # Supabase PostgREST storage, scan_runs & SQLite migration
 │   ├── evaluator.py                   # Concurrent Stage 2 cloud LLM evaluator
 │   ├── filter.py                      # Stage 1 deterministic rule filter
 │   ├── models.py                      # Pydantic v2 schemas
 │   ├── reporter.py                    # Rich terminal + Markdown + interactive HTML generators
-│   └── scrapers/                      # Async SOLID.Jobs & Just Join IT API clients
-├── tests/test_pipeline.py             # Unit tests with mocked HTTP & LLM responses
+│   └── scrapers/                      # Async multi-portal API/SSR clients
+├── supabase/migrations/
+│   └── 001_initial_schema.sql         # PostgreSQL schema & RLS policies for Supabase
+├── web/                               # Mobile-first Next.js (SSR) web app for Vercel + Supabase
+├── tests/
+│   ├── test_pipeline.py               # Unit tests with mocked HTTP & LLM responses
+│   └── test_supabase_db.py            # Supabase backend & SQLite migration tests
 ├── .env.example
 ├── .gitignore
 ├── pyproject.toml
 └── README.md
 ```
+
+## Web App & Supabase Backend (Vercel + Supabase + GitHub Actions)
+
+To browse recommendations comfortably from a phone with synced offer statuses (`Nowe` / `Zapisane` / `Aplikowałem` / `Ukryte`), source health stats, and on-demand scan triggering:
+
+- Apply [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql) in Supabase SQL Editor.
+- Optionally migrate existing SQLite history via `uv run job-scout migrate-supabase --db-path ../job-scout-data/data/jobs.db`.
+- Follow the full deployment guide in [`web/README.md`](web/README.md).
 
 ## Development & Tests
 

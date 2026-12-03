@@ -34,3 +34,11 @@ reports/*
 !reports/.gitkeep
 
 /.idea/
+
+# Next.js web app (web/)
+web/node_modules/
+web/.next/
+web/out/
+web/.vercel/
+web/.env*.local
+!web/.env.local.example

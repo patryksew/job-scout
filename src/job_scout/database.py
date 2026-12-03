@@ -424,6 +424,15 @@ class DatabaseManager:
                 continue
         return results
 
+    def record_scan_run(
+        self,
+        metrics: Any,
+        started_at: datetime,
+        finished_at: datetime,
+    ) -> None:
+        """No-op on local SQLite backend (scan runs are persisted in Supabase mode)."""
+        return None
+
     @staticmethod
     def summarize_rejection_reasons(
         records: list[RejectionRecord], top_n: int = 10
@@ -433,3 +442,17 @@ class DatabaseManager:
             (rec.stage, rec.rejection_reason) for rec in records
         )
         return [(stage, reason, count) for (stage, reason), count in counter.most_common(top_n)]
+
+
+def create_database(
+    settings: Any,
+    *,
+    dry_run: bool = False,
+) -> DatabaseManager | Any:
+    """Create SupabaseDatabaseManager when Supabase env vars are configured, else local SQLite."""
+    if getattr(settings, "use_supabase", False):
+        from job_scout.supabase_db import SupabaseDatabaseManager
+
+        url, key = settings.require_supabase()
+        return SupabaseDatabaseManager(url, key, dry_run=dry_run)
+    return DatabaseManager(settings.db_path, settings.rejected_log_path, dry_run=dry_run)

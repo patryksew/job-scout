@@ -13,7 +13,7 @@ from typing import Sequence
 from rich.console import Console
 
 from job_scout.config import Settings, load_cv, load_profile
-from job_scout.database import DatabaseManager
+from job_scout.database import DatabaseManager, create_database
 from job_scout.evaluator import LLMEvaluator
 from job_scout.filter import Stage1Filter
 from job_scout.models import (
@@ -188,7 +188,8 @@ async def execute_run(
     requested_sources = _parse_requested_sources(sources, registry)
     target_source_names = requested_sources if requested_sources is not None else list(registry.keys())
 
-    db = DatabaseManager(cfg.db_path, cfg.rejected_log_path, dry_run=dry_run)
+    started_at = datetime.now(timezone.utc)
+    db = create_database(cfg, dry_run=dry_run)
     stage1 = Stage1Filter(profile)
     metrics = RunMetrics(dry_run=dry_run)
 
@@ -348,35 +349,47 @@ async def execute_run(
 
         if not dry_run:
             now = datetime.now(timezone.utc)
-            today = now.date()
-            stamp = _unique_run_stamp(cfg.reports_dir, now)
-            md_path = cfg.reports_dir / f"{stamp}_report.md"
-            html_path = cfg.reports_dir / f"{stamp}_report.html"
-            generate_markdown_report(
-                today,
-                metrics,
-                shortlisted,
-                llm_rejected_records,
-                rule_rejected_records,
-                md_path,
-                write_step_summary=True,
-            )
-            generate_html_report(
-                today,
-                metrics,
-                shortlisted,
-                llm_rejected_records,
-                rule_rejected_records,
-                html_path,
-            )
-            master_md, master_html, master_count = write_daily_master_reports(
-                db, cfg.reports_dir, today
-            )
-            out.print(f"[green]Run reports written:[/green] {md_path} & {html_path}")
-            out.print(
-                f"[green]Daily master reports updated ({master_count} shortlisted):[/green] "
-                f"{master_md} & {master_html}"
-            )
+            try:
+                db.record_scan_run(metrics, started_at, now)
+            except Exception as exc:
+                logger.exception("Failed to persist scan_runs record: %s", exc)
+                out.print(f"[yellow]Warning: failed to save scan run summary: {exc}[/yellow]")
+
+            if cfg.should_generate_file_reports:
+                today = now.date()
+                stamp = _unique_run_stamp(cfg.reports_dir, now)
+                md_path = cfg.reports_dir / f"{stamp}_report.md"
+                html_path = cfg.reports_dir / f"{stamp}_report.html"
+                generate_markdown_report(
+                    today,
+                    metrics,
+                    shortlisted,
+                    llm_rejected_records,
+                    rule_rejected_records,
+                    md_path,
+                    write_step_summary=True,
+                )
+                generate_html_report(
+                    today,
+                    metrics,
+                    shortlisted,
+                    llm_rejected_records,
+                    rule_rejected_records,
+                    html_path,
+                )
+                master_md, master_html, master_count = write_daily_master_reports(
+                    db, cfg.reports_dir, today
+                )
+                out.print(f"[green]Run reports written:[/green] {md_path} & {html_path}")
+                out.print(
+                    f"[green]Daily master reports updated ({master_count} shortlisted):[/green] "
+                    f"{master_md} & {master_html}"
+                )
+            elif cfg.use_supabase:
+                out.print(
+                    f"[green]Supabase updated:[/green] {metrics.shortlisted} shortlisted, "
+                    f"{metrics.llm_rejected} LLM-rejected, {metrics.rule_rejected} rule-rejected."
+                )
     finally:
         db.close()
 
@@ -384,10 +397,10 @@ async def execute_run(
 
 
 def execute_stats(settings: Settings | None = None, console: Console | None = None) -> None:
-    """Display database stats and top rejection reasons from rejected_log.jsonl."""
+    """Display database stats and top rejection reasons."""
     cfg = settings or Settings()
     out = console or Console()
-    db = DatabaseManager(cfg.db_path, cfg.rejected_log_path, dry_run=True)
+    db = create_database(cfg, dry_run=True)
     try:
         db_stats = db.get_db_stats()
         records = db.get_rejection_log_records()
@@ -402,11 +415,11 @@ def execute_report(
     settings: Settings | None = None,
     console: Console | None = None,
 ) -> tuple[Path, Path]:
-    """Regenerate daily YYYY-MM-DD_master.{md,html} from SQLite and rejection logs."""
+    """Regenerate daily YYYY-MM-DD_master.{md,html} from storage and rejection logs."""
     cfg = settings or Settings()
     out = console or Console()
     target_date = report_date or datetime.now(timezone.utc).date()
-    db = DatabaseManager(cfg.db_path, cfg.rejected_log_path, dry_run=True)
+    db = create_database(cfg, dry_run=True)
     try:
         master_md, master_html, count = write_daily_master_reports(
             db, cfg.reports_dir, target_date
@@ -418,6 +431,44 @@ def execute_report(
         f"{master_md} & {master_html}"
     )
     return master_md, master_html
+
+
+def execute_migrate_supabase(
+    *,
+    db_path: Path | None = None,
+    batch_size: int = 200,
+    dry_run: bool = False,
+    settings: Settings | None = None,
+    console: Console | None = None,
+) -> dict[str, int]:
+    """Migrate historical offers from local SQLite jobs.db into Supabase."""
+    from job_scout.supabase_db import SupabaseDatabaseManager
+
+    cfg = settings or Settings()
+    out = console or Console()
+    source_db = db_path or cfg.db_path
+    if dry_run:
+        url = cfg.supabase_url.strip() or "https://dry-run.local"
+        key = cfg.supabase_service_role_key.strip() or "dry-run"
+    else:
+        url, key = cfg.require_supabase()
+
+    supa = SupabaseDatabaseManager(url, key, dry_run=dry_run)
+    try:
+        summary = supa.migrate_from_sqlite(source_db, batch_size=batch_size, dry_run=dry_run)
+    finally:
+        supa.close()
+
+    mode_tag = " [yellow](DRY-RUN)[/yellow]" if dry_run else ""
+    out.print(
+        f"[green]SQLite → Supabase migration complete{mode_tag}:[/green] "
+        f"total={summary['total']} "
+        f"(shortlisted={summary['shortlisted']}, "
+        f"rejected_llm={summary['rejected_llm']}, "
+        f"rejected_rule={summary['rejected_rule']}, "
+        f"batches={summary['batches']})"
+    )
+    return summary
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -435,7 +486,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Fetch, pre-filter, and deduplicate without writing to SQLite or calling the LLM",
+        help="Fetch, pre-filter, and deduplicate without writing to storage or calling the LLM",
     )
     run_parser.add_argument(
         "--limit",
@@ -456,18 +507,40 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser(
         "stats",
-        help="Display database statistics and top rejection reasons from rejected_log.jsonl",
+        help="Display database statistics and top rejection reasons",
     )
 
     report_parser = subparsers.add_parser(
         "report",
-        help="Regenerate daily YYYY-MM-DD_master.md and YYYY-MM-DD_master.html from jobs.db",
+        help="Regenerate daily YYYY-MM-DD_master.md and YYYY-MM-DD_master.html from database",
     )
     report_parser.add_argument(
         "--date",
         type=str,
         default=None,
         help="Target date in YYYY-MM-DD format (defaults to today UTC)",
+    )
+
+    migrate_parser = subparsers.add_parser(
+        "migrate-supabase",
+        help="Migrate historical offers from local SQLite jobs.db into Supabase",
+    )
+    migrate_parser.add_argument(
+        "--db-path",
+        type=Path,
+        default=None,
+        help="Path to SQLite jobs.db file (defaults to DB_PATH / data/jobs.db)",
+    )
+    migrate_parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=200,
+        help="Number of rows per PostgREST upsert batch (default: 200)",
+    )
+    migrate_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Inspect and count rows without sending requests to Supabase",
     )
     return parser
 
@@ -498,6 +571,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "report":
         target_date = date.fromisoformat(args.date) if args.date else None
         execute_report(report_date=target_date, console=console)
+        return 0
+    if args.command == "migrate-supabase":
+        try:
+            execute_migrate_supabase(
+                db_path=args.db_path,
+                batch_size=args.batch_size,
+                dry_run=args.dry_run,
+                console=console,
+            )
+        except (ValueError, FileNotFoundError) as exc:
+            console.print(f"[red]Error: {exc}[/red]")
+            return 2
         return 0
     parser.print_help()
     return 1
