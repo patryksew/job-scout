@@ -46,6 +46,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: hoursAgo(nowMs, 2),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1002,
@@ -82,6 +84,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: hoursAgo(nowMs, 3),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1003,
@@ -118,6 +122,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: hoursAgo(nowMs, 4),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1004,
@@ -154,6 +160,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 1, 2),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1005,
@@ -190,6 +198,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 2, 1),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1006,
@@ -226,6 +236,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 2, 18),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1007,
@@ -262,6 +274,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 4, 1),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1008,
@@ -298,6 +312,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 5, 12),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1009,
@@ -333,6 +349,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 8, 2),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: false,
+      generated_cv: null,
     },
     {
       id: 1010,
@@ -367,6 +385,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 11, 20),
       user_status: "new",
       user_status_updated_at: null,
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1011,
@@ -403,6 +423,15 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 2, 4),
       user_status: "saved",
       user_status_updated_at: daysAgo(nowMs, 1, 5),
+      has_description: true,
+      generated_cv: {
+        offer_id: 1011,
+        file_name: "CV_FinForge_Principal_Software_Engineer_EN.docx",
+        language: "en",
+        model: "gpt-4.1",
+        generated_at: daysAgo(nowMs, 1, 2),
+        updated_at: daysAgo(nowMs, 1, 2),
+      },
     },
     {
       id: 1012,
@@ -439,6 +468,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 3, 18),
       user_status: "saved",
       user_status_updated_at: daysAgo(nowMs, 2, 3),
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1013,
@@ -475,6 +506,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 6, 2),
       user_status: "applied",
       user_status_updated_at: daysAgo(nowMs, 4, 8),
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1014,
@@ -511,6 +544,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 9, 14),
       user_status: "applied",
       user_status_updated_at: daysAgo(nowMs, 7, 1),
+      has_description: true,
+      generated_cv: null,
     },
     {
       id: 1015,
@@ -548,6 +583,8 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
       created_at: daysAgo(nowMs, 14, 10),
       user_status: "hidden",
       user_status_updated_at: daysAgo(nowMs, 13, 2),
+      has_description: false,
+      generated_cv: null,
     },
   ];
 }

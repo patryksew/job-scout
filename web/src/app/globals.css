@@ -811,13 +811,88 @@ summary:focus-visible {
   gap: 0.3rem;
 }
 
+/* ---------- Card CV Generation Row ---------- */
+
+.card-cv-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding-top: 0.65rem;
+  margin-bottom: 0.55rem;
+  border-top: 1px solid var(--border);
+}
+
+.cv-btn-primary {
+  flex: 1 1 auto;
+  min-width: 170px;
+  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  color: var(--accent-ink);
+}
+
+.cv-btn-primary:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.cv-btn-secondary {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.75rem;
+}
+
+.cv-lang-badge {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.08rem 0.38rem;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border);
+}
+
+.cv-btn-primary:hover:not(:disabled) .cv-lang-badge {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+.cv-disabled-hint {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.cv-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.cv-status-banner-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 /* ---------- Card Action Bar (Thumb-friendly) ---------- */
 
 .card-actions {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.45rem;
-  padding-top: 0.65rem;
+  padding-top: 0.55rem;
   border-top: 1px solid var(--border);
 }
 
@@ -842,6 +917,11 @@ summary:focus-visible {
   background: var(--surface);
   border-color: var(--border-strong);
   color: var(--ink);
+}
+
+.action-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
 }
 
 .action-btn-saved {

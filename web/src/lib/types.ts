@@ -16,6 +16,23 @@ export interface JobEvaluation {
   rejection_reason?: string | null;
 }
 
+export interface GeneratedCvMeta {
+  offer_id: number;
+  file_name: string;
+  language: "pl" | "en";
+  model: string | null;
+  generated_at: string;
+  updated_at: string;
+}
+
+export interface CvFeatureStatus {
+  ready: boolean;
+  hasDocxTemplate: boolean;
+  hasGitHubConfig: boolean;
+  hasLlmConfig: boolean;
+  reason?: string;
+}
+
 export interface OfferRow {
   id: number;
   source: string;
@@ -36,6 +53,8 @@ export interface OfferRow {
   created_at: string;
   user_status: UserStatus;
   user_status_updated_at: string | null;
+  has_description: boolean;
+  generated_cv: GeneratedCvMeta | null;
 }
 
 export interface SourceRunStat {

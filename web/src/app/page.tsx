@@ -2,10 +2,20 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchWorkspaceData } from "@/lib/queries";
 import { isOwner } from "@/lib/auth";
 import { createMockWorkspaceData } from "@/lib/mockData";
+import { checkCvFeatureStatus } from "@/lib/cv/github";
+import type { CvFeatureStatus } from "@/lib/types";
 import OffersWorkspace from "@/components/OffersWorkspace";
 import SignOutButton from "@/components/SignOutButton";
 
 export const dynamic = "force-dynamic";
+
+const DEMO_CV_STATUS: CvFeatureStatus = {
+  ready: false,
+  hasDocxTemplate: false,
+  hasGitHubConfig: false,
+  hasLlmConfig: false,
+  reason: "Generowanie CV jest wyłączone w trybie demo.",
+};
 
 function renderDemoWorkspace() {
   const { offers, scanRuns } = createMockWorkspaceData();
@@ -14,6 +24,7 @@ function renderDemoWorkspace() {
       key="demo"
       initialOffers={offers}
       initialScanRuns={scanRuns}
+      initialCvStatus={DEMO_CV_STATUS}
       mode="demo"
     />
   );
@@ -54,7 +65,10 @@ export default async function HomePage() {
     );
   }
 
-  const { offers, scanRuns, error } = await fetchWorkspaceData(supabase);
+  const [{ offers, scanRuns, error }, cvStatus] = await Promise.all([
+    fetchWorkspaceData(supabase),
+    checkCvFeatureStatus(),
+  ]);
 
   if (error) {
     console.error("HomePage data fetch failed:", error);
@@ -78,6 +92,7 @@ export default async function HomePage() {
       key="live"
       initialOffers={offers}
       initialScanRuns={scanRuns}
+      initialCvStatus={cvStatus}
       mode="live"
       userEmail={user.email ?? "Zalogowany użytkownik"}
     />

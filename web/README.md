@@ -14,8 +14,9 @@ A responsive web application (SSR) for browsing job offer recommendations on mob
 ### 1. Supabase Setup (Database + Authentication)
 
 1. Create a free project in [Supabase](https://supabase.com/dashboard).
-2. Open the **SQL Editor** and run the entire [`../supabase/migrations/001_initial_schema.sql`](../supabase/migrations/001_initial_schema.sql) file.
-   - It creates the `public.offers` and `public.scan_runs` tables, indexes, and strict **Row Level Security (RLS)** policies: no access for `anon`; access (read + update of `user_status` and `user_status_updated_at` columns) is granted **exclusively to the single owner account** stored in `private.app_owner`.
+2. Open the **SQL Editor** and run [`../supabase/migrations/001_initial_schema.sql`](../supabase/migrations/001_initial_schema.sql), followed by [`../supabase/migrations/002_cv_generation.sql`](../supabase/migrations/002_cv_generation.sql).
+   - `001_initial_schema.sql` creates `public.offers`, `public.scan_runs`, indexes, and strict **Row Level Security (RLS)** policies: no access for `anon`; access is granted **exclusively to the single owner account** stored in `private.app_owner`.
+   - `002_cv_generation.sql` adds `description` & `has_description` to `public.offers`, creates `public.generated_cvs` metadata cache, and provisions the private `generated-cvs` Supabase Storage bucket with owner-only RLS policies.
 3. Open **Authentication → Users → Add user → Create new user** and create your sole account (email + password, check **Auto Confirm User**).
 4. In the **SQL Editor**, register this account as the owner (one-time step):
    ```sql
@@ -59,12 +60,16 @@ The migration is idempotent (`on_conflict=source,external_id`) and does not over
        - cron: '0 7 * * 1,4' # Mondays and Thursdays at 07:00 UTC
    ```
 
-### 4. GitHub Token for the "Scan" Button
+### 4. GitHub Token for "Scan" and Tailored CV Template Access
 
 1. On GitHub, go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
 2. **Repository access:** select *Only select repositories* → `patryksew/job-scout-data`.
-3. **Repository permissions:** set only **Actions: Read and write** (leave all other permissions as *No access*).
+3. **Repository permissions:**
+   - **Actions:** *Read and write* (for triggering and polling scans)
+   - **Contents:** *Read-only* (for reading `config/base_cv.docx` and `config/base_cv.md` during on-demand CV generation)
+   - Leave all other permissions as *No access*.
 4. Copy the generated token (`GITHUB_TOKEN`).
+5. Prepare your tagged Word template in `patryksew/job-scout-data/config/base_cv.docx` following [`../config/base_cv_docx_guide.md`](../config/base_cv_docx_guide.md).
 
 ### 5. Deploy on Vercel (Hobby — Free)
 
@@ -77,6 +82,12 @@ The migration is idempotent (`on_conflict=source,external_id`) and does not over
    - `GITHUB_DATA_REPO` = `patryksew/job-scout-data`
    - `GITHUB_DATA_BRANCH` = `master`
    - `GITHUB_WORKFLOW_FILE` = `daily_scan.yml`
+   - `GITHUB_BASE_CV_DOCX_PATH` = `config/base_cv.docx` *(optional override)*
+   - `GITHUB_BASE_CV_MD_PATH` = `config/base_cv.md` *(optional override)*
+   - `CV_LLM_API_KEY` *(dedicated OpenAI-compatible key for on-demand CV tailoring — server-side only)*
+   - `CV_LLM_BASE_URL` *(e.g. `https://api.openai.com/v1`, OpenRouter, or Gemini OpenAI endpoint)*
+   - `CV_LLM_MODEL` *(model used specifically for tailored CV generation)*
+   - `CV_LLM_REASONING_EFFORT` *(optional; leave unset/empty if unsupported by provider)*
 4. Click **Deploy**.
 
 ## Local Development

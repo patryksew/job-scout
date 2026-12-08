@@ -220,6 +220,9 @@ class SupabaseDatabaseManager:
         normalized_pub = _normalize_iso_timestamp(offer.published_at)
         if normalized_pub is not None:
             payload["published_at"] = normalized_pub
+        cleaned_desc = offer.description.strip()
+        if cleaned_desc:
+            payload["description"] = cleaned_desc
 
         resp = self._client.post(
             self._rest_url("offers"),
@@ -385,7 +388,7 @@ class SupabaseDatabaseManager:
         params: dict[str, str] = {
             "select": (
                 "source,external_id,title,company,url,locations,workplace_type,"
-                "experience_level,salary_min_pln,salary_max_pln,skills,"
+                "experience_level,salary_min_pln,salary_max_pln,skills,description,"
                 "evaluation,published_at,created_at"
             ),
             "status": "eq.shortlisted",
@@ -421,6 +424,7 @@ class SupabaseDatabaseManager:
                     salary_min_pln=row.get("salary_min_pln"),
                     salary_max_pln=row.get("salary_max_pln"),
                     skills=skills,
+                    description=str(row.get("description") or ""),
                     published_at=str(pub) if pub else None,
                 )
                 raw_eval = _safe_json_loads(row.get("evaluation"), None)
@@ -454,6 +458,7 @@ class SupabaseDatabaseManager:
             }
             has_pub = "published_at" in cols
             has_norm_fp = "normalized_fingerprint" in cols
+            has_desc = "description" in cols
 
             rows = conn.execute(
                 f"""
@@ -462,7 +467,9 @@ class SupabaseDatabaseManager:
                     {"normalized_fingerprint" if has_norm_fp else "NULL AS normalized_fingerprint"},
                     title, company, url, locations_json, workplace_type,
                     experience_level, salary_min_pln, salary_max_pln,
-                    skills_json, status, match_score, rejection_reason,
+                    skills_json,
+                    {"description" if has_desc else "NULL AS description"},
+                    status, match_score, rejection_reason,
                     evaluation_json,
                     {"published_at" if has_pub else "NULL AS published_at"},
                     created_at
@@ -495,6 +502,9 @@ class SupabaseDatabaseManager:
                 timezone.utc
             ).isoformat()
             published_iso = _normalize_iso_timestamp(row["published_at"])
+            cleaned_desc = (
+                (str(row["description"]).strip() or None) if row["description"] else None
+            )
 
             # Uniform keys across batch rows; omit user_status so existing triage is preserved.
             payloads.append(
@@ -512,6 +522,7 @@ class SupabaseDatabaseManager:
                     "salary_min_pln": row["salary_min_pln"],
                     "salary_max_pln": row["salary_max_pln"],
                     "skills": skills,
+                    "description": cleaned_desc,
                     "status": status,
                     "match_score": row["match_score"],
                     "rejection_reason": row["rejection_reason"],

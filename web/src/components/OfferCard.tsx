@@ -4,12 +4,17 @@ import {
   Bookmark,
   CheckCircle2,
   ChevronDown,
+  Download,
   ExternalLink,
   EyeOff,
+  FileText,
+  Loader2,
+  Lock,
   MapPin,
   Laptop,
   Banknote,
   Calendar,
+  RefreshCw,
 } from "lucide-react";
 import {
   formatRelativeDate,
@@ -19,18 +24,28 @@ import {
   getOfferScore,
   normalizeOfferCities,
 } from "@/lib/format";
-import type { OfferRow, UserStatus } from "@/lib/types";
+import type { CvFeatureStatus, OfferRow, UserStatus } from "@/lib/types";
 
 interface OfferCardProps {
   offer: OfferRow;
+  mode: "demo" | "live";
+  cvStatus: CvFeatureStatus;
   pending: boolean;
+  cvPending: boolean;
   onStatusChange: (offerId: number, nextStatus: UserStatus) => void;
+  onDownloadCv: (offer: OfferRow) => void;
+  onGenerateCv: (offer: OfferRow, force: boolean) => void;
 }
 
 export default function OfferCard({
   offer,
+  mode,
+  cvStatus,
   pending,
+  cvPending,
   onStatusChange,
+  onDownloadCv,
+  onGenerateCv,
 }: OfferCardProps) {
   const score = getOfferScore(offer);
   const scoreClass =
@@ -41,6 +56,16 @@ export default function OfferCard({
   const evaluation = offer.evaluation;
   const redFlags = evaluation?.red_flags ?? [];
   const cvTips = evaluation?.cv_focus_tips ?? [];
+
+  const isDemo = mode === "demo";
+  const canGenerate = !isDemo && offer.has_description && cvStatus.ready;
+  const disabledReason = isDemo
+    ? "Generowanie CV jest wyłączone w trybie demo"
+    : !offer.has_description
+      ? "Brak pełnego opisu oferty (starsza oferta)"
+      : !cvStatus.ready
+        ? cvStatus.reason || "Generowanie CV nie jest skonfigurowane"
+        : undefined;
 
   const toggleStatus = (target: UserStatus) => {
     const next: UserStatus = offer.user_status === target ? "new" : target;
@@ -135,6 +160,68 @@ export default function OfferCard({
           </ul>
         </details>
       )}
+
+      <div className="card-cv-row">
+        {offer.generated_cv && !isDemo ? (
+          <>
+            <button
+              type="button"
+              className="action-btn cv-btn-primary"
+              disabled={cvPending}
+              title={`Pobierz zapisane CV: ${offer.generated_cv.file_name}`}
+              onClick={() => onDownloadCv(offer)}
+            >
+              {cvPending ? (
+                <Loader2 size={15} className="spin" aria-hidden="true" />
+              ) : (
+                <Download size={15} aria-hidden="true" />
+              )}
+              <span>{cvPending ? "Przygotowuję..." : "Pobierz CV (.docx)"}</span>
+              <span className="cv-lang-badge">
+                {offer.generated_cv.language.toUpperCase()}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="action-btn cv-btn-secondary"
+              disabled={!canGenerate || cvPending}
+              title={!canGenerate ? disabledReason : "Wygeneruj nową wersję CV (.docx)"}
+              onClick={() => onGenerateCv(offer, true)}
+            >
+              <RefreshCw
+                size={14}
+                className={cvPending ? "spin" : ""}
+                aria-hidden="true"
+              />
+              <span>Nowa wersja</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="action-btn cv-btn-primary"
+              disabled={!canGenerate || cvPending}
+              title={!canGenerate ? disabledReason : "Wygeneruj dopasowane CV (.docx)"}
+              onClick={() => onGenerateCv(offer, false)}
+            >
+              {isDemo ? (
+                <Lock size={14} aria-hidden="true" />
+              ) : cvPending ? (
+                <Loader2 size={15} className="spin" aria-hidden="true" />
+              ) : (
+                <FileText size={15} aria-hidden="true" />
+              )}
+              <span>{cvPending ? "Generuję CV..." : "Generuj CV (.docx)"}</span>
+            </button>
+
+            {!offer.has_description && !isDemo && (
+              <span className="cv-disabled-hint">Brak opisu oferty</span>
+            )}
+          </>
+        )}
+      </div>
 
       <div className="card-actions">
         <button

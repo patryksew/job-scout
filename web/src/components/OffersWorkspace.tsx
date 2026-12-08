@@ -7,6 +7,7 @@ import {
   Activity,
   BriefcaseBusiness,
   FlaskConical,
+  Info,
   Loader2,
   Lock,
   LogIn,
@@ -26,6 +27,8 @@ import {
 import { matchesOfferSearch } from "@/lib/search";
 import { createMockWorkspaceData } from "@/lib/mockData";
 import type {
+  CvFeatureStatus,
+  GeneratedCvMeta,
   GitHubWorkflowRunInfo,
   OfferRow,
   ScanRunRow,
@@ -44,6 +47,7 @@ const PAGE_SIZE = 30;
 interface OffersWorkspaceProps {
   initialOffers: OfferRow[];
   initialScanRuns: ScanRunRow[];
+  initialCvStatus: CvFeatureStatus;
   mode: "demo" | "live";
   userEmail?: string;
 }
@@ -82,9 +86,44 @@ function matchesDateRange(iso: string, range: DateRangeKey): boolean {
   return ts >= Date.now() - days * 86_400_000;
 }
 
+function triggerBlobDownload(blob: Blob, fileName: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = fileName;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1500);
+}
+
+function parseCvFilenameFromHeaders(res: Response, fallback: string): string {
+  const headerName = res.headers.get("X-CV-Filename")?.trim();
+  if (headerName) return headerName;
+
+  const cd = res.headers.get("Content-Disposition") ?? "";
+  const utfMatch = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utfMatch?.[1]) {
+    try {
+      return decodeURIComponent(utfMatch[1].trim());
+    } catch {
+      // Ignore malformed encoding and try ASCII filename
+    }
+  }
+  const asciiMatch = cd.match(/filename="([^"]+)"/i);
+  if (asciiMatch?.[1]) {
+    return asciiMatch[1].trim();
+  }
+  return fallback;
+}
+
 export default function OffersWorkspace({
   initialOffers,
   initialScanRuns,
+  initialCvStatus,
   mode,
   userEmail,
 }: OffersWorkspaceProps) {
@@ -93,6 +132,7 @@ export default function OffersWorkspace({
 
   const [offers, setOffers] = useState<OfferRow[]>(initialOffers);
   const [scanRuns, setScanRuns] = useState<ScanRunRow[]>(initialScanRuns);
+  const [cvStatus, setCvStatus] = useState<CvFeatureStatus>(initialCvStatus);
   const [workflowRun, setWorkflowRun] = useState<GitHubWorkflowRunInfo | null>(null);
 
   // Filters & view state
@@ -112,6 +152,8 @@ export default function OffersWorkspace({
   const [scanOpen, setScanOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pendingIds, setPendingIds] = useState<Record<number, boolean>>({});
+  const [cvPendingIds, setCvPendingIds] = useState<Record<number, boolean>>({});
+  const [cvBannerDismissed, setCvBannerDismissed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const prevRunActiveRef = useRef(false);
@@ -139,9 +181,13 @@ export default function OffersWorkspace({
       const data = (await res.json()) as {
         offers: OfferRow[];
         scanRuns: ScanRunRow[];
+        cvStatus?: CvFeatureStatus;
       };
       setOffers(data.offers);
       setScanRuns(data.scanRuns);
+      if (data.cvStatus) {
+        setCvStatus(data.cvStatus);
+      }
     } catch {
       showToast("Nie udało się odświeżyć ofert.");
     } finally {
@@ -412,6 +458,99 @@ export default function OffersWorkspace({
     }
   }
 
+  async function handleDownloadCv(offer: OfferRow) {
+    if (isDemo) return;
+    setCvPendingIds((prev) => ({ ...prev, [offer.id]: true }));
+    try {
+      const res = await fetch(`/api/offers/${offer.id}/cv`, {
+        method: "GET",
+        cache: "no-store",
+      });
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(errData.error || "Nie udało się pobrać pliku CV.");
+        return;
+      }
+      const blob = await res.blob();
+      const fileName = parseCvFilenameFromHeaders(
+        res,
+        offer.generated_cv?.file_name || `CV_${offer.company}.docx`
+      );
+      triggerBlobDownload(blob, fileName);
+      showToast("Pobrano zapisane CV (.docx).");
+    } catch {
+      showToast("Błąd sieci podczas pobierania CV.");
+    } finally {
+      setCvPendingIds((prev) => {
+        const next = { ...prev };
+        delete next[offer.id];
+        return next;
+      });
+    }
+  }
+
+  async function handleGenerateCv(offer: OfferRow, force: boolean) {
+    if (isDemo) return;
+    setCvPendingIds((prev) => ({ ...prev, [offer.id]: true }));
+    try {
+      const res = await fetch(`/api/offers/${offer.id}/cv`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ force }),
+      });
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(errData.error || "Nie udało się wygenerować CV.");
+        return;
+      }
+
+      const blob = await res.blob();
+      const fileName = parseCvFilenameFromHeaders(res, `CV_${offer.company}.docx`);
+      const langHeader = res.headers.get("X-CV-Language");
+      const language: "pl" | "en" = langHeader === "en" ? "en" : "pl";
+      const model = res.headers.get("X-CV-Model")?.trim() || null;
+      const generatedAt =
+        res.headers.get("X-CV-Generated-At")?.trim() || new Date().toISOString();
+
+      const nextMeta: GeneratedCvMeta = {
+        offer_id: offer.id,
+        file_name: fileName,
+        language,
+        model,
+        generated_at: generatedAt,
+        updated_at: generatedAt,
+      };
+      setOffers((prev) =>
+        prev.map((o) =>
+          o.id === offer.id ? { ...o, generated_cv: nextMeta } : o
+        )
+      );
+
+      triggerBlobDownload(blob, fileName);
+      showToast(
+        force
+          ? "Wygenerowano nową wersję CV (.docx)."
+          : "Wygenerowano i pobrano CV (.docx)."
+      );
+    } catch {
+      showToast("Błąd sieci podczas generowania CV.");
+    } finally {
+      setCvPendingIds((prev) => {
+        const next = { ...prev };
+        delete next[offer.id];
+        return next;
+      });
+    }
+  }
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/");
@@ -572,6 +711,31 @@ export default function OffersWorkspace({
                 Logi →
               </a>
             )}
+          </div>
+        )}
+
+        {!isDemo && !cvStatus.ready && !cvBannerDismissed && (
+          <div className="cv-status-banner" role="status">
+            <div className="cv-status-banner-left">
+              <Info
+                size={15}
+                aria-hidden="true"
+                style={{ flexShrink: 0, marginTop: "2px" }}
+              />
+              <span>
+                <strong>Generowanie CV wyłączone:</strong>{" "}
+                {cvStatus.reason ||
+                  "Uzupełnij konfigurację szablonu base_cv.docx i zmiennych CV_LLM_*."}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-icon-only"
+              aria-label="Zamknij komunikat o CV"
+              onClick={() => setCvBannerDismissed(true)}
+            >
+              <X size={15} />
+            </button>
           </div>
         )}
 
@@ -808,8 +972,13 @@ export default function OffersWorkspace({
               <OfferCard
                 key={offer.id}
                 offer={offer}
+                mode={mode}
+                cvStatus={cvStatus}
                 pending={Boolean(pendingIds[offer.id])}
+                cvPending={Boolean(cvPendingIds[offer.id])}
                 onStatusChange={handleStatusChange}
+                onDownloadCv={handleDownloadCv}
+                onGenerateCv={handleGenerateCv}
               />
             ))}
           </section>

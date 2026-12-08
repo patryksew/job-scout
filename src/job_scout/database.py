@@ -28,6 +28,7 @@ class DatabaseManager:
         self.dry_run = dry_run
         self._conn = self._connect()
         self._has_normalized_fp_col: bool = False
+        self._has_description_col: bool = False
         self._ro_recent_normalized_fps: set[str] | None = None
         self._ensure_schema()
 
@@ -55,6 +56,7 @@ class DatabaseManager:
         if self.dry_run and self.db_path.exists():
             cols = self._inspect_columns()
             self._has_normalized_fp_col = "normalized_fingerprint" in cols
+            self._has_description_col = "description" in cols
             return
         self._conn.executescript(
             """
@@ -73,6 +75,7 @@ class DatabaseManager:
                 salary_min_pln INTEGER,
                 salary_max_pln INTEGER,
                 skills_json TEXT NOT NULL DEFAULT '[]',
+                description TEXT,
                 status TEXT NOT NULL,
                 match_score INTEGER,
                 rejection_reason TEXT,
@@ -91,6 +94,8 @@ class DatabaseManager:
             self._conn.execute("ALTER TABLE offers ADD COLUMN published_at TEXT")
         if "normalized_fingerprint" not in cols:
             self._conn.execute("ALTER TABLE offers ADD COLUMN normalized_fingerprint TEXT")
+        if "description" not in cols:
+            self._conn.execute("ALTER TABLE offers ADD COLUMN description TEXT")
 
         self._conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_offers_normalized_fingerprint "
@@ -112,6 +117,7 @@ class DatabaseManager:
 
         self._conn.commit()
         self._has_normalized_fp_col = True
+        self._has_description_col = True
 
     def _get_ro_recent_normalized_fps(self) -> set[str]:
         """Cache normalized fingerprints for the last 30 days on unmigrated read-only DBs."""
@@ -202,14 +208,15 @@ class DatabaseManager:
 
         now_sql = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         norm_fp = offer.compute_fingerprint()
+        cleaned_desc = offer.description.strip() or None
         self._conn.execute(
             """
             INSERT INTO offers (
                 source, external_id, fingerprint, normalized_fingerprint, title, company, url,
                 locations_json, workplace_type, experience_level,
-                salary_min_pln, salary_max_pln, skills_json,
+                salary_min_pln, salary_max_pln, skills_json, description,
                 status, match_score, rejection_reason, evaluation_json, published_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(source, external_id) DO UPDATE SET
                 fingerprint = excluded.fingerprint,
                 normalized_fingerprint = excluded.normalized_fingerprint,
@@ -222,6 +229,7 @@ class DatabaseManager:
                 salary_min_pln = excluded.salary_min_pln,
                 salary_max_pln = excluded.salary_max_pln,
                 skills_json = excluded.skills_json,
+                description = COALESCE(excluded.description, offers.description),
                 status = excluded.status,
                 match_score = excluded.match_score,
                 rejection_reason = excluded.rejection_reason,
@@ -242,6 +250,7 @@ class DatabaseManager:
                 offer.salary_min_pln,
                 offer.salary_max_pln,
                 json.dumps([s.model_dump() for s in offer.skills], ensure_ascii=False),
+                cleaned_desc,
                 status,
                 match_score,
                 rejection_reason,
@@ -382,11 +391,12 @@ class DatabaseManager:
             params.append(f"-{int(max_age_days)} days")
         where_sql = " AND ".join(where_clauses)
         try:
+            desc_col = "description" if self._has_description_col else "NULL AS description"
             rows = self._conn.execute(
                 f"""
                 SELECT source, external_id, title, company, url, locations_json,
                        workplace_type, experience_level, salary_min_pln, salary_max_pln,
-                       skills_json, evaluation_json, published_at, created_at
+                       skills_json, {desc_col}, evaluation_json, published_at, created_at
                 FROM offers
                 WHERE {where_sql}
                 ORDER BY match_score DESC, COALESCE(published_at, created_at) DESC
@@ -416,6 +426,7 @@ class DatabaseManager:
                     salary_min_pln=row["salary_min_pln"],
                     salary_max_pln=row["salary_max_pln"],
                     skills=skills,
+                    description=row["description"] or "",
                     published_at=pub,
                 )
                 evaluation = JobEvaluation.model_validate_json(row["evaluation_json"])

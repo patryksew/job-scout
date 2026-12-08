@@ -156,11 +156,28 @@ def test_supabase_dedup_cache_and_upsert_preserves_user_status() -> None:
         body = json.loads(post_offers[0].content.decode("utf-8"))
         assert body["status"] == "shortlisted"
         assert body["match_score"] == 9
+        assert body["description"] == "Backend Python and AI engineering."
         assert "user_status" not in body
         assert "user_status_updated_at" not in body
 
         # Fresh offer is now immediately detected as duplicate from in-memory cache
         assert db.is_duplicate(fresh_offer) == (True, "already_seen_source_id")
+
+        # Empty/whitespace description should be omitted on upsert to avoid clobbering existing values
+        no_desc_offer = _sample_offer(
+            external_id="nfj-43",
+            source="nofluffjobs",
+            title="Python Engineer",
+            company="QuietCorp",
+            description="   ",
+        )
+        db.record_rule_rejection(no_desc_offer, "Brak widełek")
+        post_offers = [
+            r for r in requests_log if r.method == "POST" and r.url.path == "/rest/v1/offers"
+        ]
+        assert len(post_offers) == 2
+        second_body = json.loads(post_offers[1].content.decode("utf-8"))
+        assert "description" not in second_body
 
         # 4. Scan run persistence
         metrics = RunMetrics(
@@ -191,9 +208,9 @@ def test_migrate_from_sqlite_batches_and_dry_run(tmp_path: Path) -> None:
     sqlite_path = tmp_path / "jobs.db"
     local_db = DatabaseManager(sqlite_path, tmp_path / "rejected.jsonl")
     try:
-        o1 = _sample_offer(external_id="1", title="Python Dev")
-        o2 = _sample_offer(external_id="2", title="Go Dev")
-        o3 = _sample_offer(external_id="3", title="PHP Dev")
+        o1 = _sample_offer(external_id="1", title="Python Dev", description="Full JD for Python Dev")
+        o2 = _sample_offer(external_id="2", title="Go Dev", description="")
+        o3 = _sample_offer(external_id="3", title="PHP Dev", description="Legacy PHP")
         local_db.record_llm_result(
             o1,
             JobEvaluation(
@@ -253,11 +270,98 @@ def test_migrate_from_sqlite_batches_and_dry_run(tmp_path: Path) -> None:
         for batch in posted_batches:
             keys = set(batch[0].keys())
             assert "user_status" not in keys
+            assert "description" in keys
             for row in batch:
                 assert set(row.keys()) == keys
+        assert posted_batches[0][0]["description"] == "Full JD for Python Dev"
+        assert posted_batches[0][1]["description"] is None
+        assert posted_batches[1][0]["description"] == "Legacy PHP"
     finally:
         supa.close()
         client.close()
+
+
+def test_sqlite_description_migration_preservation_and_legacy_sqlite_migration(
+    tmp_path: Path,
+) -> None:
+    import sqlite3
+
+    legacy_db = tmp_path / "legacy.db"
+    conn = sqlite3.connect(legacy_db)
+    conn.executescript(
+        """
+        CREATE TABLE offers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source TEXT NOT NULL,
+            external_id TEXT NOT NULL,
+            fingerprint TEXT NOT NULL,
+            normalized_fingerprint TEXT,
+            title TEXT NOT NULL,
+            company TEXT NOT NULL,
+            url TEXT NOT NULL,
+            locations_json TEXT NOT NULL DEFAULT '[]',
+            workplace_type TEXT NOT NULL DEFAULT 'onsite',
+            experience_level TEXT,
+            salary_min_pln INTEGER,
+            salary_max_pln INTEGER,
+            skills_json TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL,
+            match_score INTEGER,
+            rejection_reason TEXT,
+            evaluation_json TEXT,
+            published_at TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(source, external_id)
+        );
+        INSERT INTO offers (source, external_id, fingerprint, title, company, url, status, match_score)
+        VALUES ('solid.jobs', 'old-1', 'fp1', 'Legacy Offer', 'OldCo', 'https://example.com/1', 'shortlisted', 8);
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    # 1. migrate_from_sqlite handles legacy SQLite DBs without description column
+    captured: list[list[dict[str, object]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(201)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    supa = SupabaseDatabaseManager("https://demo.supabase.co", "key", client=client)
+    try:
+        res = supa.migrate_from_sqlite(legacy_db, dry_run=False)
+        assert res["total"] == 1
+        assert captured[0][0]["description"] is None
+    finally:
+        supa.close()
+        client.close()
+
+    # 2. Opening legacy DB via DatabaseManager adds description column cleanly, preserves non-empty description
+    mgr = DatabaseManager(legacy_db, tmp_path / "rejected.jsonl")
+    try:
+        cols = mgr._inspect_columns()
+        assert "description" in cols
+
+        offer = _sample_offer(external_id="new-1", description="Rich job description")
+        ev = JobEvaluation(
+            match_score=9,
+            is_recommended=True,
+            one_line_pitch="Super",
+            red_flags=[],
+            cv_focus_tips=["Python"],
+        )
+        mgr.record_llm_result(offer, ev)
+
+        # Re-upsert with empty description must NOT clobber stored description
+        empty_desc_offer = _sample_offer(external_id="new-1", description="   ")
+        mgr.record_llm_result(empty_desc_offer, ev)
+
+        shortlisted = mgr.get_shortlisted_offers()
+        by_id = {item.offer.external_id: item.offer for item in shortlisted}
+        assert by_id["new-1"].description == "Rich job description"
+    finally:
+        mgr.close()
 
 
 def test_cli_migrate_supabase_parser() -> None:
