@@ -1,6 +1,6 @@
 # job-scout
 
-Automated IT job aggregator, deterministic rule filter, cloud LLM semantic evaluator, and interactive Markdown/HTML reporter for **SOLID.Jobs**, **Just Join IT**, **No Fluff Jobs**, **Bulldogjob**, **the:protocol**, and **Pracuj.pl (dział IT)** — designed to run locally and fully automated on **GitHub Actions**.
+Automated IT job aggregator, deterministic rule filter, cloud LLM semantic evaluator, and mobile-first **Next.js (Vercel)** web app backed by **Supabase (PostgreSQL + Auth + RLS)** for **SOLID.Jobs**, **Just Join IT**, **No Fluff Jobs**, **Bulldogjob**, **the:protocol**, and **Pracuj.pl (dział IT)** — designed to run locally (SQLite + HTML/Markdown) and fully automated on **GitHub Actions + Supabase + Vercel**.
 
 ## Architecture
 
@@ -8,19 +8,19 @@ Automated IT job aggregator, deterministic rule filter, cloud LLM semantic evalu
 SOLID.Jobs (REST JSON) ─────────┐
 Just Join IT (REST JSON) ───────┤
 No Fluff Jobs (Search+Detail) ──┼──► Fail-Soft Runner + Cross-Portal Dedup
-Bulldogjob (SSR __NEXT_DATA__) ─┤    (SQLite + 30d Normalized Fingerprint)
+Bulldogjob (SSR __NEXT_DATA__) ─┤    (Supabase Postgres or local SQLite, 30d Fingerprint)
 the:protocol (SSR __NEXT_DATA__)┤
 Pracuj.pl IT (SSR __NEXT_DATA__)┘
                                 ▼
                  Stage 1: Deterministic Rules (config/profile.yaml)
-                    ├── Rejected ──► SQLite (rejected_rule) + data/rejected_log.jsonl
+                    ├── Rejected ──► Supabase (rejected_rule) / SQLite + rejected_log.jsonl
                     ▼
                  Stage 2: Concurrent Cloud LLM Evaluation (config/base_cv.md)
-                    ├── Score < threshold ──► SQLite (rejected_llm) + data/rejected_log.jsonl
+                    ├── Score < threshold ──► Supabase (rejected_llm) / SQLite + rejected_log.jsonl
                     ▼
-                 Shortlisted ──► Rich Terminal + YYYY-MM-DD_HH-MM_report.{md,html}
-                                               + YYYY-MM-DD_master.{md,html}
-                                               (with Source Health table at top)
+                 Shortlisted + scan_runs
+                    ├── Cloud mode (Supabase): Vercel Next.js SSR Web App (Auth + RLS + status triage + scan trigger)
+                    └── Local mode (SQLite):   Rich Terminal + YYYY-MM-DD_{HH-MM_report,master}.{md,html}
 ```
 
 ## Key Features
@@ -95,18 +95,18 @@ uv run job-scout report --date 2026-11-16
 
 ## Privacy-Preserving GitHub Actions Setup (Public Code + Private Data Repo)
 
-This repository keeps **100% of the source code and reusable workflow** ([`.github/workflows/daily_scan.yml`](.github/workflows/daily_scan.yml)) public, while keeping your CV, `profile.yaml`, SQLite database, reports, and Actions run logs private in a separate **private repository** (e.g., `job-scout-data`):
+This repository keeps **100% of the source code, Next.js web app (`web/`), and reusable workflow** ([`.github/workflows/daily_scan.yml`](.github/workflows/daily_scan.yml)) public, while keeping your CV, `profile.yaml`, and Actions run logs private in a separate **private repository** (e.g., `job-scout-data`):
 
 1. Create a **private** GitHub repository containing:
    - `config/profile.yaml` and `config/base_cv.md`
-   - `data/` and `reports/`
+   - `data/` and `reports/` (used in local/SQLite mode)
    - `.github/workflows/daily_scan.yml` copied from [`config/private_workflow.example.yml`](config/private_workflow.example.yml) (pinning both `uses:` and `code_ref:` to a full commit SHA of `<your-username>/job-scout`, and passing only the required secrets explicitly).
 2. In the **private** repository's **Settings → Secrets and variables → Actions**:
-   - Add **Secret** `LLM_API_KEY` (required).
-   - Optionally add **Variables** `LLM_BASE_URL`, `LLM_MODEL`, `LLM_RPM_DELAY`, `LLM_REASONING_EFFORT`, `LLM_CONCURRENCY`.
+   - Add **Secrets**: `LLM_API_KEY` (required), plus `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (when using Supabase + Vercel).
+   - Optionally add **Variables**: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_RPM_DELAY`, `LLM_REASONING_EFFORT`, `LLM_CONCURRENCY`, `GENERATE_FILE_REPORTS`.
 3. In the **private** repository's **Settings → Actions → General → Workflow permissions**, enable **Read and write permissions**.
 
-Because the reusable workflow executes inside your private repository via `workflow_call`, `GITHUB_TOKEN` commits updated `data/jobs.db`, `data/rejected_log.jsonl`, and `reports/` back to the private repo, and all logs + `$GITHUB_STEP_SUMMARY` remain private.
+Because the reusable workflow executes inside your private repository via `workflow_call`, all logs + `$GITHUB_STEP_SUMMARY` remain private. When `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are configured, new offers and `scan_runs` metrics are written directly to Supabase (and HTML/MD report generation is skipped by default); otherwise it falls back to committing `data/jobs.db`, `data/rejected_log.jsonl`, and `reports/` back to the private repo.
 
 > Anyone who forks this public repository can also run `.github/workflows/daily_scan.yml` directly via `workflow_dispatch`.
 
@@ -132,8 +132,8 @@ job-scout/
 │   ├── reporter.py                    # Rich terminal + Markdown + interactive HTML generators
 │   └── scrapers/                      # Async multi-portal API/SSR clients
 ├── supabase/migrations/
-│   └── 001_initial_schema.sql         # PostgreSQL schema & RLS policies for Supabase
-├── web/                               # Mobile-first Next.js (SSR) web app for Vercel + Supabase
+│   └── 001_initial_schema.sql         # PostgreSQL schema, private.app_owner & owner-only RLS
+├── web/                               # Mobile-first Next.js (SSR) web app hosted on Vercel
 ├── tests/
 │   ├── test_pipeline.py               # Unit tests with mocked HTTP & LLM responses
 │   └── test_supabase_db.py            # Supabase backend & SQLite migration tests
@@ -143,13 +143,14 @@ job-scout/
 └── README.md
 ```
 
-## Web App & Supabase Backend (Vercel + Supabase + GitHub Actions)
+## Web App & Cloud Hosting (Vercel + Supabase + GitHub Actions)
 
-To browse recommendations comfortably from a phone with synced offer statuses (`Nowe` / `Zapisane` / `Aplikowałem` / `Ukryte`), source health stats, and on-demand scan triggering:
+In production, recommendations are served through a mobile-first **Next.js App Router (SSR)** web app ([`web/`](web/)) hosted on **Vercel (Hobby)** and backed by **Supabase (Free)**:
 
-- Apply [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql) in Supabase SQL Editor.
-- Optionally migrate existing SQLite history via `uv run job-scout migrate-supabase --db-path ../job-scout-data/data/jobs.db`.
-- Follow the full deployment guide in [`web/README.md`](web/README.md).
+- **Database & Auth (`supabase/`):** PostgreSQL (`offers`, `scan_runs`) with owner-only Row Level Security (`private.app_owner` + `public.is_owner()`) and email/password authentication. Unauthenticated visitors see a standalone mock Demo Mode; the authenticated owner gets live offers, synced triage statuses (`Nowe` / `Zapisane` / `Aplikowałem` / `Ukryte`), source health history, and on-demand scan triggering via GitHub Actions `workflow_dispatch`.
+- **Schema setup:** Apply [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql) in the Supabase SQL Editor.
+- **History migration:** Migrate existing SQLite history via `uv run job-scout migrate-supabase --db-path ../job-scout-data/data/jobs.db`.
+- **Full deployment guide:** See [`web/README.md`](web/README.md).
 
 ## Development & Tests
 

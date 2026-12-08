@@ -25,10 +25,10 @@ A responsive web application (SSR) for browsing job offer recommendations on mob
    ```
    Until you do this, nobody (including you) will see any data — the policies operate in *fail-closed* mode.
 5. Open **Authentication → Sign In / Providers → Email** (or **User Signups**) and **disable public sign-ups** (*Allow new users to sign up* = OFF). Thanks to step 4, even accidentally enabling sign-ups will not grant strangers access to your data, though it is still best to keep it disabled.
-6. From **Project Settings → API**, copy:
-   - `Project URL` (`SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL`)
-   - `anon public` key (`NEXT_PUBLIC_SUPABASE_ANON_KEY`)
-   - `service_role secret` key (`SUPABASE_SERVICE_ROLE_KEY` — **strictly** for GitHub Actions and local migration, never for the frontend).
+6. From **Project Settings**:
+   - **Data API → Project URL**: copy (`SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL`)
+   - **API Keys → Publishable key** (`sb_publishable_...`): copy (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)
+   - **API Keys → Secret keys** (`sb_secret_...`): copy (`SUPABASE_SECRET_KEY` — **strictly** for GitHub Actions and local migration, never for the frontend).
 
 ### 2. One-Time History Migration from `jobs.db`
 
@@ -40,7 +40,7 @@ uv run job-scout migrate-supabase --db-path ../job-scout-data/data/jobs.db --dry
 
 # 2. Actual migration of all records to Supabase
 SUPABASE_URL="https://<project-ref>.supabase.co" \
-SUPABASE_SERVICE_ROLE_KEY="<service-role-key>" \
+SUPABASE_SECRET_KEY="sb_secret_..." \
 uv run job-scout migrate-supabase --db-path ../job-scout-data/data/jobs.db
 ```
 
@@ -50,7 +50,7 @@ The migration is idempotent (`on_conflict=source,external_id`) and does not over
 
 1. In the private repository `patryksew/job-scout-data`, open **Settings → Secrets and variables → Actions → Secrets** and add:
    - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `SUPABASE_SECRET_KEY`
 2. Once both secrets are configured, the `daily_scan.yml` workflow automatically switches to saving offers and `scan_runs` statistics to Supabase and stops generating HTML/MD files in the repository (unless you explicitly set `GENERATE_FILE_REPORTS=true`).
 3. **Note on Supabase Free tier pausing:** the free Supabase plan pauses the database after 7 days of inactivity. To prevent this, you can add a schedule in `job-scout-data/.github/workflows/daily_scan.yml`, for example:
    ```yaml
@@ -72,7 +72,7 @@ The migration is idempotent (`on_conflict=source,external_id`) and does not over
 2. Set **Root Directory** to `web`.
 3. Add Environment Variables:
    - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `GITHUB_TOKEN` *(Fine-grained PAT from step 4 — server-side only)*
    - `GITHUB_DATA_REPO` = `patryksew/job-scout-data`
    - `GITHUB_DATA_BRANCH` = `master`
