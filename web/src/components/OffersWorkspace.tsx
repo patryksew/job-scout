@@ -14,13 +14,16 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Search,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import {
   getOfferSalaryRank,
   getOfferScore,
   normalizeOfferCities,
 } from "@/lib/format";
+import { matchesOfferSearch } from "@/lib/search";
 import { createMockWorkspaceData } from "@/lib/mockData";
 import type {
   GitHubWorkflowRunInfo,
@@ -243,16 +246,15 @@ export default function OffersWorkspace({
 
   const activeAdvancedFilterCount = useMemo(() => {
     let n = 0;
-    if (searchQuery.trim()) n += 1;
     if (minScore !== "all") n += 1;
     if (workplace !== "all") n += 1;
     if (city !== "all") n += 1;
     if (source !== "all") n += 1;
     return n;
-  }, [searchQuery, minScore, workplace, city, source]);
+  }, [minScore, workplace, city, source]);
 
   const filteredOffers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
     const minScoreNum = minScore === "all" ? null : Number(minScore);
 
     const list = offers.filter((offer) => {
@@ -275,11 +277,8 @@ export default function OffersWorkspace({
       if (source !== "all" && offer.source !== source) {
         return false;
       }
-      if (q) {
-        const haystack = `${offer.title} ${offer.company} ${
-          offer.evaluation?.one_line_pitch ?? ""
-        }`.toLowerCase();
-        if (!haystack.includes(q)) return false;
+      if (q && !matchesOfferSearch(offer.title, offer.company, q)) {
+        return false;
       }
       return true;
     });
@@ -594,6 +593,38 @@ export default function OffersWorkspace({
           ))}
         </nav>
 
+        <div className="search-bar">
+          <span className="search-icon" aria-hidden="true">
+            <Search size={16} />
+          </span>
+          <input
+            id="offer-search-input"
+            type="text"
+            inputMode="search"
+            className="search-input"
+            aria-label="Szukaj po nazwie firmy lub ogłoszenia"
+            placeholder="Szukaj po nazwie firmy lub ogłoszenia..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setVisibleLimit(PAGE_SIZE);
+            }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label="Wyczyść wyszukiwanie"
+              onClick={() => {
+                setSearchQuery("");
+                setVisibleLimit(PAGE_SIZE);
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
         <div className="toolbar-row">
           <div className="date-pills" role="group" aria-label="Zakres dat skanu">
             {DATE_RANGES.map((dr) => (
@@ -644,20 +675,6 @@ export default function OffersWorkspace({
 
         {filtersOpen && (
           <section className="filters-panel" aria-label="Filtry szczegółowe">
-            <div className="field">
-              <label htmlFor="filter-search">Szukaj</label>
-              <input
-                id="filter-search"
-                type="search"
-                placeholder="Stanowisko, firma..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setVisibleLimit(PAGE_SIZE);
-                }}
-              />
-            </div>
-
             <div className="field">
               <label htmlFor="filter-score">Minimalne dopasowanie</label>
               <select
