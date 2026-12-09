@@ -27,6 +27,7 @@ htmlcov/
 config/profile.yaml
 config/base_cv.md
 config/base_cv.docx
+config/cv_system_prompt.md
 CV_TEST_*.docx
 
 data/*

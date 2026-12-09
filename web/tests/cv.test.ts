@@ -9,7 +9,10 @@ import {
   renderCvDocx,
   renderCvDocxWithReport,
 } from "../src/lib/cv/docx";
-import { parseAndNormalizeTailoredCv } from "../src/lib/cv/llm";
+import {
+  parseAndNormalizeTailoredCv,
+  resolveCvSystemPrompt,
+} from "../src/lib/cv/llm";
 import { getSampleTailoredCv } from "../src/lib/cv/sample";
 
 function buildMinimalDocx(documentBodyXml: string): Buffer {
@@ -323,4 +326,24 @@ test("renderCvDocxWithReport renders sample PL/EN CV cleanly and reports detecte
   const plainReport = renderCvDocxWithReport(plainDocx, getSampleTailoredCv("pl"));
   assert.deepEqual(plainReport.detectedTags, []);
   assert.deepEqual(plainReport.unknownTags, []);
+});
+
+test("resolveCvSystemPrompt prefers CV_LLM_SYSTEM_PROMPT, then private repo prompt, then generic fallback", () => {
+  const prev = process.env.CV_LLM_SYSTEM_PROMPT;
+  try {
+    delete process.env.CV_LLM_SYSTEM_PROMPT;
+    const fallback = resolveCvSystemPrompt(null);
+    assert.match(fallback, /technical CV writer/);
+
+    assert.equal(resolveCvSystemPrompt("  Secret repo prompt  "), "Secret repo prompt");
+
+    process.env.CV_LLM_SYSTEM_PROMPT = "  Env override prompt  ";
+    assert.equal(resolveCvSystemPrompt("Secret repo prompt"), "Env override prompt");
+  } finally {
+    if (prev === undefined) {
+      delete process.env.CV_LLM_SYSTEM_PROMPT;
+    } else {
+      process.env.CV_LLM_SYSTEM_PROMPT = prev;
+    }
+  }
 });

@@ -69,7 +69,7 @@ The migration is idempotent (`on_conflict=source,external_id`) and does not over
    - **Contents:** *Read-only* (for reading `config/base_cv.docx` and `config/base_cv.md` during on-demand CV generation)
    - Leave all other permissions as *No access*.
 4. Copy the generated token (`GITHUB_TOKEN`).
-5. Prepare your tagged Word template in `patryksew/job-scout-data/config/base_cv.docx` following [`../config/base_cv_docx_guide.md`](../config/base_cv_docx_guide.md).
+5. Prepare your tagged Word template in `patryksew/job-scout-data/config/base_cv.docx` following [`../config/base_cv_docx_guide.md`](../config/base_cv_docx_guide.md), and optionally place your private CV system prompt in `patryksew/job-scout-data/config/cv_system_prompt.md` (see [`../config/cv_system_prompt.example.md`](../config/cv_system_prompt.example.md)).
 
 ### 5. Deploy on Vercel (Hobby — Free)
 
@@ -84,10 +84,12 @@ The migration is idempotent (`on_conflict=source,external_id`) and does not over
    - `GITHUB_WORKFLOW_FILE` = `daily_scan.yml`
    - `GITHUB_BASE_CV_DOCX_PATH` = `config/base_cv.docx` *(optional override)*
    - `GITHUB_BASE_CV_MD_PATH` = `config/base_cv.md` *(optional override)*
+   - `GITHUB_CV_SYSTEM_PROMPT_PATH` = `config/cv_system_prompt.md` *(optional override for private prompt in `job-scout-data`)*
    - `CV_LLM_API_KEY` *(dedicated OpenAI-compatible key for on-demand CV tailoring — server-side only)*
    - `CV_LLM_BASE_URL` *(e.g. `https://api.openai.com/v1`, OpenRouter, or Gemini OpenAI endpoint)*
    - `CV_LLM_MODEL` *(model used specifically for tailored CV generation)*
    - `CV_LLM_REASONING_EFFORT` *(optional; leave unset/empty if unsupported by provider)*
+   - `CV_LLM_SYSTEM_PROMPT` *(optional server-only override if you prefer storing the prompt in Vercel env vars instead of GitHub)*
 4. Click **Deploy**.
 
 ## Local Development

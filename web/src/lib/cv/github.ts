@@ -20,7 +20,11 @@ export function getGitHubCvConfig() {
   const mdPath = (
     process.env.GITHUB_BASE_CV_MD_PATH?.trim() || "config/base_cv.md"
   ).replace(/^\/+|\/+$/g, "");
-  return { token, repo, branch, docxPath, mdPath };
+  const promptPath = (
+    process.env.GITHUB_CV_SYSTEM_PROMPT_PATH?.trim() ||
+    "config/cv_system_prompt.md"
+  ).replace(/^\/+|\/+$/g, "");
+  return { token, repo, branch, docxPath, mdPath, promptPath };
 }
 
 export function encodeGitHubPath(filePath: string): string {
@@ -212,14 +216,14 @@ export async function fetchBaseCvDocx(): Promise<Buffer> {
   return buf;
 }
 
-export async function fetchBaseCvMarkdown(): Promise<string | null> {
-  const { token, repo, branch, mdPath } = getGitHubCvConfig();
-  if (!token || !repo) {
+async function fetchGitHubTextFile(filePath: string): Promise<string | null> {
+  const { token, repo, branch } = getGitHubCvConfig();
+  if (!token || !repo || !filePath) {
     return null;
   }
 
   const url = `https://api.github.com/repos/${repo}/contents/${encodeGitHubPath(
-    mdPath
+    filePath
   )}?ref=${encodeURIComponent(branch)}`;
 
   try {
@@ -232,13 +236,23 @@ export async function fetchBaseCvMarkdown(): Promise<string | null> {
       return null;
     }
     if (!res.ok) {
-      console.warn(`fetchBaseCvMarkdown returned HTTP ${res.status} for ${mdPath}`);
+      console.warn(`fetchGitHubTextFile returned HTTP ${res.status} for ${filePath}`);
       return null;
     }
     const text = (await res.text()).trim();
     return text || null;
   } catch (err) {
-    console.warn("fetchBaseCvMarkdown failed:", err);
+    console.warn(`fetchGitHubTextFile failed for ${filePath}:`, err);
     return null;
   }
+}
+
+export async function fetchBaseCvMarkdown(): Promise<string | null> {
+  const { mdPath } = getGitHubCvConfig();
+  return fetchGitHubTextFile(mdPath);
+}
+
+export async function fetchCvSystemPrompt(): Promise<string | null> {
+  const { promptPath } = getGitHubCvConfig();
+  return fetchGitHubTextFile(promptPath);
 }

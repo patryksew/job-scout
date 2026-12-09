@@ -12,6 +12,7 @@ import {
   CvConfigError,
   fetchBaseCvDocx,
   fetchBaseCvMarkdown,
+  fetchCvSystemPrompt,
 } from "@/lib/cv/github";
 import { CvLlmError, generateTailoredCv, getCvLlmConfig } from "@/lib/cv/llm";
 import {
@@ -210,16 +211,19 @@ export async function POST(
   }
 
   try {
-    const [templateBuffer, masterCvMarkdown] = await Promise.all([
-      fetchBaseCvDocx(),
-      fetchBaseCvMarkdown(),
-    ]);
+    const [templateBuffer, masterCvMarkdown, privateSystemPrompt] =
+      await Promise.all([
+        fetchBaseCvDocx(),
+        fetchBaseCvMarkdown(),
+        fetchCvSystemPrompt(),
+      ]);
     const templatePlainText = extractDocxPlainText(templateBuffer);
 
     const { data: tailored, model } = await generateTailoredCv({
       offer: offerRow,
       masterCvMarkdown,
       templatePlainText,
+      systemPrompt: privateSystemPrompt,
     });
 
     const docxBuffer = renderCvDocx(templateBuffer, tailored);
