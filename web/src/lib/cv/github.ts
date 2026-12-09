@@ -45,11 +45,12 @@ function githubApiHeaders(token: string, accept: string): Record<string, string>
 }
 
 export async function checkCvFeatureStatus(): Promise<CvFeatureStatus> {
-  const { token, repo, branch, docxPath } = getGitHubCvConfig();
+  const { token, repo, branch, docxPath, promptPath } = getGitHubCvConfig();
   const hasGitHubConfig = Boolean(token && repo);
   const hasLlmConfig = Boolean(
     process.env.CV_LLM_API_KEY?.trim() && process.env.CV_LLM_MODEL?.trim()
   );
+  const hasEnvPrompt = Boolean(process.env.CV_LLM_SYSTEM_PROMPT?.trim());
 
   if (!hasGitHubConfig) {
     return {
@@ -137,6 +138,44 @@ export async function checkCvFeatureStatus(): Promise<CvFeatureStatus> {
         hasLlmConfig: false,
         reason:
           "Brak zmiennych CV_LLM_API_KEY lub CV_LLM_MODEL po stronie serwera.",
+      };
+    }
+
+    let hasSystemPrompt = hasEnvPrompt;
+    if (!hasSystemPrompt && promptPath) {
+      const promptSlash = promptPath.lastIndexOf("/");
+      const promptParent = promptSlash >= 0 ? promptPath.slice(0, promptSlash) : "";
+      const promptName = promptSlash >= 0 ? promptPath.slice(promptSlash + 1) : promptPath;
+
+      if (promptParent === parentDir) {
+        hasSystemPrompt = entries.some(
+          (entry: unknown) =>
+            typeof entry === "object" &&
+            entry !== null &&
+            (entry as { type?: unknown }).type === "file" &&
+            ((entry as { name?: unknown }).name === promptName ||
+              (entry as { path?: unknown }).path === promptPath)
+        );
+      } else {
+        const promptUrl = `https://api.github.com/repos/${repo}/contents/${encodeGitHubPath(
+          promptPath
+        )}?ref=${encodeURIComponent(branch)}`;
+        const promptRes = await fetch(promptUrl, {
+          headers: githubApiHeaders(token, "application/vnd.github+json"),
+          cache: "no-store",
+          signal: AbortSignal.timeout(4000),
+        });
+        hasSystemPrompt = promptRes.ok;
+      }
+    }
+
+    if (!hasSystemPrompt) {
+      return {
+        ready: false,
+        hasDocxTemplate: true,
+        hasGitHubConfig: true,
+        hasLlmConfig: true,
+        reason: `Brak prywatnego promptu systemowego CV (${promptPath} w repozytorium ${repo} lub zmiennej CV_LLM_SYSTEM_PROMPT).`,
       };
     }
 

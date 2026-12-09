@@ -328,12 +328,25 @@ test("renderCvDocxWithReport renders sample PL/EN CV cleanly and reports detecte
   assert.deepEqual(plainReport.unknownTags, []);
 });
 
-test("resolveCvSystemPrompt prefers CV_LLM_SYSTEM_PROMPT, then private repo prompt, then generic fallback", () => {
+test("resolveCvSystemPrompt fails closed when missing and prefers CV_LLM_SYSTEM_PROMPT over private repo prompt", () => {
   const prev = process.env.CV_LLM_SYSTEM_PROMPT;
   try {
     delete process.env.CV_LLM_SYSTEM_PROMPT;
-    const fallback = resolveCvSystemPrompt(null);
-    assert.match(fallback, /technical CV writer/);
+    assert.throws(
+      () => resolveCvSystemPrompt(null),
+      (err: unknown) =>
+        err instanceof Error &&
+        err.name === "CvConfigError" &&
+        (err as { status?: number }).status === 503 &&
+        err.message.includes("cv_system_prompt.md")
+    );
+    assert.throws(
+      () => resolveCvSystemPrompt("   "),
+      (err: unknown) =>
+        err instanceof Error &&
+        err.name === "CvConfigError" &&
+        (err as { status?: number }).status === 503
+    );
 
     assert.equal(resolveCvSystemPrompt("  Secret repo prompt  "), "Secret repo prompt");
 

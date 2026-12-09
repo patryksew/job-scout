@@ -112,10 +112,6 @@ export const TAILORED_CV_JSON_SCHEMA = {
   },
 } as const;
 
-const DEFAULT_CV_SYSTEM_PROMPT = `You are a technical CV writer. Tailor the candidate's Master CV to the target job offer strictly using facts present in the Master CV (never invent employers, dates, projects, or skills).
-Detect the language of the job offer ("en" or "pl") and write all CV fields in that language.
-Output plain text only (no Markdown ** or leading bullet characters in bullet items) matching the required JSON schema.`;
-
 function cleanPlainText(value: unknown): string {
   if (typeof value !== "string") return "";
   return value
@@ -391,7 +387,10 @@ export function resolveCvSystemPrompt(repoPrompt?: string | null): string {
   if (envPrompt) return envPrompt;
   const privateRepoPrompt = repoPrompt?.trim();
   if (privateRepoPrompt) return privateRepoPrompt;
-  return DEFAULT_CV_SYSTEM_PROMPT;
+  throw new CvConfigError(
+    "Brak prywatnego promptu systemowego CV. Dodaj config/cv_system_prompt.md w prywatnym repozytorium lub ustaw zmienną CV_LLM_SYSTEM_PROMPT po stronie serwera.",
+    503
+  );
 }
 
 export async function generateTailoredCv(params: {
