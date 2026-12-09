@@ -91,8 +91,17 @@ export function extractDocxPlainText(templateBuffer: Buffer): string {
   }
 }
 
-function safeTagParser(tag: string) {
+export interface RenderCvReport {
+  buffer: Buffer;
+  detectedTags: string[];
+  unknownTags: string[];
+}
+
+function safeTagParser(tag: string, detectedTags?: Set<string>) {
   const trimmed = tag.trim();
+  if (trimmed && detectedTags) {
+    detectedTags.add(trimmed);
+  }
   const segments = trimmed.split(".").filter(Boolean);
 
   return {
@@ -173,10 +182,10 @@ function formatDocxtemplaterError(err: unknown): string {
   return `Błąd szablonu base_cv.docx${xtag ? ` (${xtag})` : ""}: ${String(explanation)}`;
 }
 
-export function renderCvDocx(
+export function renderCvDocxWithReport(
   templateBuffer: Buffer,
   data: TailoredCvData
-): Buffer {
+): RenderCvReport {
   let zip: PizZip;
   try {
     zip = new PizZip(templateBuffer);
@@ -187,19 +196,43 @@ export function renderCvDocx(
     );
   }
 
+  const detectedTags = new Set<string>();
+  const unknownTags = new Set<string>();
+
   try {
     const doc = new Docxtemplater(zip, {
       paragraphLoop: true,
       linebreaks: true,
-      nullGetter: () => "",
-      parser: safeTagParser,
+      nullGetter: (part) => {
+        const rawVal = (part as { value?: unknown } | undefined)?.value;
+        if (typeof rawVal === "string") {
+          const trimmed = rawVal.trim();
+          if (trimmed) {
+            unknownTags.add(trimmed);
+          }
+        }
+        return "";
+      },
+      parser: (tag) => safeTagParser(tag, detectedTags),
     });
     doc.render(data);
-    return doc.getZip().generate({
+    const buffer = doc.getZip().generate({
       type: "nodebuffer",
       compression: "DEFLATE",
     });
+    return {
+      buffer,
+      detectedTags: Array.from(detectedTags).sort(),
+      unknownTags: Array.from(unknownTags).sort(),
+    };
   } catch (err) {
     throw new DocxTemplateError(formatDocxtemplaterError(err), 422);
   }
+}
+
+export function renderCvDocx(
+  templateBuffer: Buffer,
+  data: TailoredCvData
+): Buffer {
+  return renderCvDocxWithReport(templateBuffer, data).buffer;
 }

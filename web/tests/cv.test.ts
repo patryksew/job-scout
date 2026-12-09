@@ -7,8 +7,10 @@ import {
   DocxTemplateError,
   extractDocxPlainText,
   renderCvDocx,
+  renderCvDocxWithReport,
 } from "../src/lib/cv/docx";
 import { parseAndNormalizeTailoredCv } from "../src/lib/cv/llm";
+import { getSampleTailoredCv } from "../src/lib/cv/sample";
 
 function buildMinimalDocx(documentBodyXml: string): Buffer {
   const zip = new PizZip();
@@ -276,4 +278,49 @@ test("renderCvDocx renders {#bullets}{.}{/bullets} identically to {#bullets}{tex
   assert.equal(dotOut, textOut);
   assert.match(dotOut, /Pierwszy punkt & testy/);
   assert.match(dotOut, /Drugi punkt <FastAPI>/);
+});
+
+test("renderCvDocxWithReport renders sample PL/EN CV cleanly and reports detected/unknown tags", () => {
+  for (const lang of ["pl", "en"] as const) {
+    const sample = getSampleTailoredCv(lang);
+    const report = renderCvDocxWithReport(SAMPLE_DOCX_TEMPLATE, sample);
+
+    assert.deepEqual(report.unknownTags, []);
+    for (const expectedTag of [
+      "summary",
+      "experience",
+      "projects",
+      "skills",
+      "education",
+      "rodo_clause",
+      "target_role",
+      "languages",
+    ]) {
+      assert.ok(
+        report.detectedTags.includes(expectedTag),
+        `Expected detectedTags to include ${expectedTag}`
+      );
+    }
+
+    const text = extractDocxPlainText(report.buffer);
+    assert.match(text, new RegExp(sample.heading_experience));
+    assert.match(text, new RegExp(sample.experience[0].company));
+  }
+
+  const typoDocx = buildMinimalDocx(
+    [
+      paragraphXml("{sumary}"),
+      paragraphXml("{#projects}"),
+      paragraphXml("{name} - {company}"),
+      paragraphXml("{/projects}"),
+    ].join("\n")
+  );
+  const typoReport = renderCvDocxWithReport(typoDocx, getSampleTailoredCv("pl"));
+  assert.ok(typoReport.unknownTags.includes("sumary"));
+  assert.ok(typoReport.unknownTags.includes("company"));
+
+  const plainDocx = buildMinimalDocx(paragraphXml("Plain CV without template tags"));
+  const plainReport = renderCvDocxWithReport(plainDocx, getSampleTailoredCv("pl"));
+  assert.deepEqual(plainReport.detectedTags, []);
+  assert.deepEqual(plainReport.unknownTags, []);
 });

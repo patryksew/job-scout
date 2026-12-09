@@ -127,3 +127,22 @@ email@... | +48 ... | GitHub | LinkedIn
    Jeśli używasz dwukolumnowego układu (np. po lewej `skills`, po prawej `experience`), tagi otwierające `{#experience}` i zamykające `{/experience}` muszą znajdować się **w tej samej komórce tabeli** (albo obejmować cały wiersz tabeli). Nie otwieraj pętli w jednej komórce, a nie zamykaj w drugiej.
 4. **Automatyczny dobór języka (PL / EN):**
    Model sam wykrywa język ogłoszenia — jeśli użyjesz znaczników `{heading_*}` i `{rodo_clause}`, cały dokument (łącznie z nagłówkami i RODO) będzie spójny językowo z wygenerowaną treścią.
+
+---
+
+## 5. Test na sucho (0 tokenów LLM)
+
+Po wstawieniu znaczników do swojego `.docx` możesz przetestować dokument przykładową treścią bez wywoływania modelu AI (działa nawet bez skonfigurowanego `CV_LLM_API_KEY`):
+
+1. **W aplikacji webowej (po wrzuceniu `config/base_cv.docx` na GitHub):**
+   - Zaloguj się jako właściciel i kliknij przycisk **„Test CV”** w górnym pasku.
+   - Wybierz język (**PL** lub **EN**) i kliknij **„Pobierz testowe CV (.docx)”**.
+   - Aplikacja wygeneruje plik `CV_TEST_PL.docx` / `CV_TEST_EN.docx`, a w oknie od razu zobaczysz listę wykrytych znaczników oraz ewentualne ostrzeżenia (np. o literówkach, rozbitych tagach lub złym zakresie pętli).
+2. **Lokalnie z linii poleceń (jeszcze przed wysłaniem pliku na GitHub):**
+   ```bash
+   cd web
+   npm run test:cv-template -- ../../job-scout-data/config/base_cv.docx
+   npm run test:cv-template -- ../../job-scout-data/config/base_cv.docx --lang en --out /tmp/cv_test_en.docx
+   ```
+   Skrypt zapisze wypełniony plik wyjściowy i wypisze w terminalu podsumowanie wszystkich wykrytych oraz nierozpoznanych znaczników.
+

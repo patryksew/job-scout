@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Activity,
   BriefcaseBusiness,
+  FileCheck2,
   FlaskConical,
   Info,
   Loader2,
@@ -26,6 +27,7 @@ import {
 } from "@/lib/format";
 import { matchesOfferSearch } from "@/lib/search";
 import { createMockWorkspaceData } from "@/lib/mockData";
+import { parseCvFilenameFromHeaders, triggerBlobDownload } from "@/lib/download";
 import type {
   CvFeatureStatus,
   GeneratedCvMeta,
@@ -34,6 +36,7 @@ import type {
   ScanRunRow,
   UserStatus,
 } from "@/lib/types";
+import CvTemplateTestModal from "./CvTemplateTestModal";
 import OfferCard from "./OfferCard";
 import ScanControlModal from "./ScanControlModal";
 import SourceHealthModal from "./SourceHealthModal";
@@ -86,40 +89,6 @@ function matchesDateRange(iso: string, range: DateRangeKey): boolean {
   return ts >= Date.now() - days * 86_400_000;
 }
 
-function triggerBlobDownload(blob: Blob, fileName: string) {
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = objectUrl;
-  anchor.download = fileName;
-  anchor.style.display = "none";
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => {
-    URL.revokeObjectURL(objectUrl);
-  }, 1500);
-}
-
-function parseCvFilenameFromHeaders(res: Response, fallback: string): string {
-  const headerName = res.headers.get("X-CV-Filename")?.trim();
-  if (headerName) return headerName;
-
-  const cd = res.headers.get("Content-Disposition") ?? "";
-  const utfMatch = cd.match(/filename\*=UTF-8''([^;]+)/i);
-  if (utfMatch?.[1]) {
-    try {
-      return decodeURIComponent(utfMatch[1].trim());
-    } catch {
-      // Ignore malformed encoding and try ASCII filename
-    }
-  }
-  const asciiMatch = cd.match(/filename="([^"]+)"/i);
-  if (asciiMatch?.[1]) {
-    return asciiMatch[1].trim();
-  }
-  return fallback;
-}
-
 export default function OffersWorkspace({
   initialOffers,
   initialScanRuns,
@@ -150,6 +119,7 @@ export default function OffersWorkspace({
   // Modals & UI feedback
   const [healthOpen, setHealthOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [cvTestOpen, setCvTestOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pendingIds, setPendingIds] = useState<Record<number, boolean>>({});
   const [cvPendingIds, setCvPendingIds] = useState<Record<number, boolean>>({});
@@ -617,6 +587,19 @@ export default function OffersWorkspace({
               <span className="btn-label-desktop">Źródła</span>
             </button>
 
+            {!isDemo && (
+              <button
+                id="open-cv-test-btn"
+                type="button"
+                className="btn"
+                title="Test szablonu CV na sucho (0 tokenów)"
+                onClick={() => setCvTestOpen(true)}
+              >
+                <FileCheck2 size={16} aria-hidden="true" />
+                <span className="btn-label-desktop">Test CV</span>
+              </button>
+            )}
+
             {isDemo ? (
               <>
                 <button
@@ -1026,6 +1009,14 @@ export default function OffersWorkspace({
               fetchWorkflowStatus();
             }, 4000);
           }}
+        />
+      )}
+
+      {!isDemo && cvTestOpen && (
+        <CvTemplateTestModal
+          cvStatus={cvStatus}
+          onClose={() => setCvTestOpen(false)}
+          onRefreshStatus={refreshOffersData}
         />
       )}
 

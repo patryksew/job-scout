@@ -26,6 +26,8 @@ htmlcov/
 
 config/profile.yaml
 config/base_cv.md
+config/base_cv.docx
+CV_TEST_*.docx
 
 data/*
 !data/.gitkeep
