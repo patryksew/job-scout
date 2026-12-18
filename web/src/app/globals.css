@@ -352,7 +352,8 @@ summary:focus-visible {
   border-color: var(--border-strong);
 }
 
-.tab-pill[aria-pressed="true"] {
+.tab-pill[aria-pressed="true"],
+.tab-pill[aria-selected="true"] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
@@ -1273,4 +1274,56 @@ summary:focus-visible {
   font-size: 0.84rem;
   line-height: 1.45;
 }
+
+/* ---------- Owner Settings Modal ---------- */
+
+.settings-tabs {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.15rem;
+}
+
+.settings-editor {
+  width: 100%;
+  min-height: 360px;
+  max-height: 55dvh;
+  resize: vertical;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.settings-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-top: 0.25rem;
+}
+
+.settings-file-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.settings-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 

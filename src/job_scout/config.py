@@ -151,13 +151,11 @@ class ProfileConfig(BaseModel):
         )
 
 
-def load_profile(path: Path) -> ProfileConfig:
-    """Load and validate candidate profile from flat or nested YAML."""
-    if not path.exists():
-        raise FileNotFoundError(f"Profile configuration not found: {path}")
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+def parse_profile_yaml(content: str, source_label: str = "profile.yaml") -> ProfileConfig:
+    """Parse and validate candidate profile from flat or nested YAML text."""
+    raw = yaml.safe_load(content) or {}
     if not isinstance(raw, dict):
-        raise ValueError(f"Profile configuration must be a YAML mapping: {path}")
+        raise ValueError(f"Profile configuration must be a YAML mapping: {source_label}")
 
     data = dict(raw)
     candidate = data.pop("candidate", None)
@@ -175,6 +173,13 @@ def load_profile(path: Path) -> ProfileConfig:
             data.setdefault(key, value)
 
     return ProfileConfig.model_validate(data)
+
+
+def load_profile(path: Path) -> ProfileConfig:
+    """Load and validate candidate profile from flat or nested YAML."""
+    if not path.exists():
+        raise FileNotFoundError(f"Profile configuration not found: {path}")
+    return parse_profile_yaml(path.read_text(encoding="utf-8"), str(path))
 
 
 def load_cv(path: Path) -> str:

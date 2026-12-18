@@ -319,6 +319,23 @@ class SupabaseDatabaseManager:
         )
         resp.raise_for_status()
 
+    def get_owner_config(self) -> dict[str, Any] | None:
+        """Fetch owner-editable config row from Supabase (raises on HTTP/schema errors)."""
+        resp = self._client.get(
+            self._rest_url("owner_config"),
+            params={
+                "select": "profile_yaml,base_cv_md,cv_system_prompt,updated_at",
+                "limit": "1",
+            },
+            headers=self._headers(),
+        )
+        resp.raise_for_status()
+        rows = resp.json()
+        if not isinstance(rows, list) or not rows:
+            return None
+        row = rows[0]
+        return row if isinstance(row, dict) else None
+
     def get_db_stats(self) -> dict[str, Any]:
         """Return aggregate statistics from Supabase offers table."""
         rows = self._fetch_all_pages(

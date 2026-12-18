@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchWorkspaceData } from "@/lib/queries";
 import { requireOwner } from "@/lib/auth";
-import { checkCvFeatureStatus } from "@/lib/cv/github";
+import { checkCvFeatureStatusWithSupabase } from "@/lib/cv/ownerConfig";
 
 export async function GET() {
   const supabase = await createClient();
@@ -13,7 +13,7 @@ export async function GET() {
 
   const [{ offers, scanRuns, error }, cvStatus] = await Promise.all([
     fetchWorkspaceData(supabase),
-    checkCvFeatureStatus(),
+    checkCvFeatureStatusWithSupabase(supabase),
   ]);
   if (error) {
     console.error("GET /api/offers failed:", error);

@@ -14,9 +14,10 @@ A responsive web application (SSR) for browsing job offer recommendations on mob
 ### 1. Supabase Setup (Database + Authentication)
 
 1. Create a free project in [Supabase](https://supabase.com/dashboard).
-2. Open the **SQL Editor** and run [`../supabase/migrations/001_initial_schema.sql`](../supabase/migrations/001_initial_schema.sql), followed by [`../supabase/migrations/002_cv_generation.sql`](../supabase/migrations/002_cv_generation.sql).
+2. Open the **SQL Editor** and run [`../supabase/migrations/001_initial_schema.sql`](../supabase/migrations/001_initial_schema.sql), [`../supabase/migrations/002_cv_generation.sql`](../supabase/migrations/002_cv_generation.sql), and [`../supabase/migrations/003_owner_config.sql`](../supabase/migrations/003_owner_config.sql).
    - `001_initial_schema.sql` creates `public.offers`, `public.scan_runs`, indexes, and strict **Row Level Security (RLS)** policies: no access for `anon`; access is granted **exclusively to the single owner account** stored in `private.app_owner`.
    - `002_cv_generation.sql` adds `description` & `has_description` to `public.offers`, creates `public.generated_cvs` metadata cache, and provisions the private `generated-cvs` Supabase Storage bucket with owner-only RLS policies.
+   - `003_owner_config.sql` creates `public.owner_config` and the private `owner-assets` Storage bucket so you can edit `base_cv.md`, `profile.yaml`, `cv_system_prompt.md`, and upload `base_cv.docx` directly from the web app (**„Dane”** button). In Supabase mode both the web app and the Python scanner read strictly from Supabase with **no silent fallbacks** — if any required data is missing, an explicit error is shown.
 3. Open **Authentication → Users → Add user → Create new user** and create your sole account (email + password, check **Auto Confirm User**).
 4. In the **SQL Editor**, register this account as the owner (one-time step):
    ```sql

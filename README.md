@@ -134,7 +134,8 @@ job-scout/
 │   └── scrapers/                      # Async multi-portal API/SSR clients
 ├── supabase/migrations/
 │   ├── 001_initial_schema.sql         # PostgreSQL schema, private.app_owner & owner-only RLS
-│   └── 002_cv_generation.sql          # Offer description storage, generated_cvs cache & Storage RLS
+│   ├── 002_cv_generation.sql          # Offer description storage, generated_cvs cache & Storage RLS
+│   └── 003_owner_config.sql           # Owner-editable config table & private owner-assets Storage bucket
 ├── web/                               # Mobile-first Next.js (SSR) web app hosted on Vercel
 ├── tests/
 │   ├── test_pipeline.py               # Unit tests with mocked HTTP & LLM responses
@@ -149,8 +150,8 @@ job-scout/
 
 In production, recommendations are served through a mobile-first **Next.js App Router (SSR)** web app ([`web/`](web/)) hosted on **Vercel (Hobby)** and backed by **Supabase (Free)**:
 
-- **Database & Auth (`supabase/`):** PostgreSQL (`offers`, `scan_runs`, `generated_cvs`) + private Storage bucket (`generated-cvs`) with owner-only Row Level Security (`private.app_owner` + `public.is_owner()`) and email/password authentication. Unauthenticated visitors see a standalone mock Demo Mode; the authenticated owner gets live offers, synced triage statuses (`Nowe` / `Zapisane` / `Aplikowałem` / `Ukryte`), source health history, on-demand tailored `.docx` CV generation (using a dedicated `CV_LLM_*` model and `config/base_cv.docx` in your private data repo), and scan triggering via GitHub Actions `workflow_dispatch`.
-- **Schema setup:** Apply [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql) and [`supabase/migrations/002_cv_generation.sql`](supabase/migrations/002_cv_generation.sql) in the Supabase SQL Editor.
+- **Database & Auth (`supabase/`):** PostgreSQL (`offers`, `scan_runs`, `generated_cvs`, `owner_config`) + private Storage buckets (`generated-cvs`, `owner-assets`) with owner-only Row Level Security (`private.app_owner` + `public.is_owner()`) and email/password authentication. Unauthenticated visitors see a standalone mock Demo Mode; the authenticated owner gets live offers, synced triage statuses (`Nowe` / `Zapisane` / `Aplikowałem` / `Ukryte`), source health history, in-app editing of `base_cv.md`, `profile.yaml`, `cv_system_prompt.md`, and `base_cv.docx`, on-demand tailored `.docx` CV generation (using a dedicated `CV_LLM_*` model), and scan triggering via GitHub Actions `workflow_dispatch`.
+- **Schema setup:** Apply [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql), [`supabase/migrations/002_cv_generation.sql`](supabase/migrations/002_cv_generation.sql), and [`supabase/migrations/003_owner_config.sql`](supabase/migrations/003_owner_config.sql) in the Supabase SQL Editor.
 - **Word CV template setup:** See [`config/base_cv_docx_guide.md`](config/base_cv_docx_guide.md).
 - **History migration:** Migrate existing SQLite history via `uv run job-scout migrate-supabase --db-path ../job-scout-data/data/jobs.db`.
 - **Full deployment guide:** See [`web/README.md`](web/README.md).

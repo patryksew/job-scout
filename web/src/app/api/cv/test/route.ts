@@ -6,7 +6,8 @@ import {
   DocxTemplateError,
   renderCvDocxWithReport,
 } from "@/lib/cv/docx";
-import { CvConfigError, fetchBaseCvDocx } from "@/lib/cv/github";
+import { CvConfigError } from "@/lib/cv/github";
+import { resolveBaseCvDocx } from "@/lib/cv/ownerConfig";
 import { getSampleTailoredCv } from "@/lib/cv/sample";
 import { DOCX_MIME, type CvLanguage } from "@/lib/cv/types";
 
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
   const language: CvLanguage = body?.language === "en" ? "en" : "pl";
 
   try {
-    const templateBuffer = await fetchBaseCvDocx();
+    const templateBuffer = await resolveBaseCvDocx(supabase);
     const { buffer, detectedTags, unknownTags } = renderCvDocxWithReport(
       templateBuffer,
       getSampleTailoredCv(language)

@@ -401,3 +401,52 @@ def test_supabase_secret_key_headers_and_env_alias(monkeypatch: pytest.MonkeyPat
     finally:
         db.close()
         client.close()
+
+
+def test_get_owner_config_and_parse_profile_yaml() -> None:
+    from job_scout.config import parse_profile_yaml
+
+    profile = parse_profile_yaml(
+        "min_match_score: 8\nmust_have_any_tech:\n  - python\n",
+        "supabase:owner_config.profile_yaml",
+    )
+    assert profile.min_match_score == 8
+    assert profile.must_have_any_tech == ["python"]
+
+    def handler_404(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/rest/v1/owner_config"
+        return httpx.Response(404, json={"message": "relation not found"})
+
+    client_404 = httpx.Client(transport=httpx.MockTransport(handler_404))
+    db_404 = SupabaseDatabaseManager("https://demo.supabase.co", "key", client=client_404)
+    try:
+        with pytest.raises(httpx.HTTPStatusError):
+            db_404.get_owner_config()
+    finally:
+        db_404.close()
+        client_404.close()
+
+    def handler_ok(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/rest/v1/owner_config"
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "profile_yaml": "min_match_score: 9",
+                    "base_cv_md": "# Master CV",
+                    "cv_system_prompt": "Secret prompt",
+                    "updated_at": "2026-12-18T12:00:00Z",
+                }
+            ],
+        )
+
+    client_ok = httpx.Client(transport=httpx.MockTransport(handler_ok))
+    db_ok = SupabaseDatabaseManager("https://demo.supabase.co", "key", client=client_ok)
+    try:
+        cfg_row = db_ok.get_owner_config()
+        assert cfg_row is not None
+        assert cfg_row["profile_yaml"] == "min_match_score: 9"
+        assert cfg_row["base_cv_md"] == "# Master CV"
+    finally:
+        db_ok.close()
+        client_ok.close()

@@ -8,12 +8,12 @@ import {
   extractDocxPlainText,
   renderCvDocx,
 } from "@/lib/cv/docx";
+import { CvConfigError } from "@/lib/cv/github";
 import {
-  CvConfigError,
-  fetchBaseCvDocx,
-  fetchBaseCvMarkdown,
-  fetchCvSystemPrompt,
-} from "@/lib/cv/github";
+  resolveBaseCvDocx,
+  resolveBaseCvMarkdown,
+  resolvePrivateCvSystemPrompt,
+} from "@/lib/cv/ownerConfig";
 import { CvLlmError, generateTailoredCv, getCvLlmConfig } from "@/lib/cv/llm";
 import {
   CV_STORAGE_BUCKET,
@@ -213,9 +213,9 @@ export async function POST(
   try {
     const [templateBuffer, masterCvMarkdown, privateSystemPrompt] =
       await Promise.all([
-        fetchBaseCvDocx(),
-        fetchBaseCvMarkdown(),
-        fetchCvSystemPrompt(),
+        resolveBaseCvDocx(supabase),
+        resolveBaseCvMarkdown(supabase),
+        resolvePrivateCvSystemPrompt(supabase),
       ]);
     const templatePlainText = extractDocxPlainText(templateBuffer);
 

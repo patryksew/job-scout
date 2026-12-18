@@ -17,6 +17,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Settings,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import type {
 import CvTemplateTestModal from "./CvTemplateTestModal";
 import OfferCard from "./OfferCard";
 import ScanControlModal from "./ScanControlModal";
+import SettingsModal from "./SettingsModal";
 import SourceHealthModal from "./SourceHealthModal";
 
 type StatusTab = UserStatus | "all";
@@ -120,6 +122,7 @@ export default function OffersWorkspace({
   const [healthOpen, setHealthOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [cvTestOpen, setCvTestOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pendingIds, setPendingIds] = useState<Record<number, boolean>>({});
   const [cvPendingIds, setCvPendingIds] = useState<Record<number, boolean>>({});
@@ -588,16 +591,29 @@ export default function OffersWorkspace({
             </button>
 
             {!isDemo && (
-              <button
-                id="open-cv-test-btn"
-                type="button"
-                className="btn"
-                title="Test szablonu CV na sucho (0 tokenów)"
-                onClick={() => setCvTestOpen(true)}
-              >
-                <FileCheck2 size={16} aria-hidden="true" />
-                <span className="btn-label-desktop">Test CV</span>
-              </button>
+              <>
+                <button
+                  id="open-cv-test-btn"
+                  type="button"
+                  className="btn"
+                  title="Test szablonu CV na sucho (0 tokenów)"
+                  onClick={() => setCvTestOpen(true)}
+                >
+                  <FileCheck2 size={16} aria-hidden="true" />
+                  <span className="btn-label-desktop">Test CV</span>
+                </button>
+
+                <button
+                  id="open-settings-btn"
+                  type="button"
+                  className="btn"
+                  title="Moje dane i konfiguracja"
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  <Settings size={16} aria-hidden="true" />
+                  <span className="btn-label-desktop">Dane</span>
+                </button>
+              </>
             )}
 
             {isDemo ? (
@@ -1017,6 +1033,13 @@ export default function OffersWorkspace({
           cvStatus={cvStatus}
           onClose={() => setCvTestOpen(false)}
           onRefreshStatus={refreshOffersData}
+        />
+      )}
+
+      {!isDemo && settingsOpen && (
+        <SettingsModal
+          onClose={() => setSettingsOpen(false)}
+          onSaved={refreshOffersData}
         />
       )}
 

@@ -12,7 +12,7 @@ from typing import Sequence
 
 from rich.console import Console
 
-from job_scout.config import Settings, load_cv, load_profile
+from job_scout.config import Settings, load_cv, load_profile, parse_profile_yaml
 from job_scout.database import DatabaseManager, create_database
 from job_scout.evaluator import LLMEvaluator
 from job_scout.filter import Stage1Filter
@@ -176,20 +176,52 @@ async def execute_run(
     """Run the full job-scout pipeline: fetch -> dedup -> filter -> evaluate -> report."""
     cfg = settings or Settings()
     out = console or Console()
-    profile = load_profile(cfg.profile_path)
+    db = create_database(cfg, dry_run=dry_run)
+
     base_cv = ""
-    if not dry_run:
-        base_cv = load_cv(cfg.cv_path)
-        cfg.require_api_key()
-    elif cfg.cv_path.exists():
-        base_cv = load_cv(cfg.cv_path)
+    if cfg.use_supabase:
+        if not hasattr(db, "get_owner_config"):
+            raise RuntimeError("Supabase backend does not expose get_owner_config().")
+        owner_cfg = db.get_owner_config()
+        if not owner_cfg:
+            raise ValueError(
+                "Brak wiersza konfiguracji w tabeli Supabase owner_config. "
+                "Uzupełnij dane w aplikacji webowej (przycisk 'Dane')."
+            )
+        remote_profile_yaml = str(owner_cfg.get("profile_yaml") or "").strip()
+        if not remote_profile_yaml:
+            raise ValueError(
+                "Brak profile.yaml w tabeli Supabase owner_config. "
+                "Uzupełnij go w aplikacji webowej (przycisk 'Dane' → 'profile.yaml')."
+            )
+        profile = parse_profile_yaml(remote_profile_yaml, "supabase:owner_config.profile_yaml")
+        out.print("[dim]Załadowano profile.yaml z Supabase (owner_config).[/dim]")
+
+        remote_base_cv = str(owner_cfg.get("base_cv_md") or "").strip()
+        if not dry_run:
+            if not remote_base_cv:
+                raise ValueError(
+                    "Brak base_cv.md w tabeli Supabase owner_config. "
+                    "Uzupełnij go w aplikacji webowej (przycisk 'Dane' → 'base_cv.md')."
+                )
+            base_cv = remote_base_cv
+            out.print("[dim]Załadowano base_cv.md z Supabase (owner_config).[/dim]")
+            cfg.require_api_key()
+        else:
+            base_cv = remote_base_cv
+    else:
+        profile = load_profile(cfg.profile_path)
+        if not dry_run:
+            base_cv = load_cv(cfg.cv_path)
+            cfg.require_api_key()
+        elif cfg.cv_path.exists():
+            base_cv = load_cv(cfg.cv_path)
 
     registry = scraper_registry if scraper_registry is not None else get_scraper_registry()
     requested_sources = _parse_requested_sources(sources, registry)
     target_source_names = requested_sources if requested_sources is not None else list(registry.keys())
 
     started_at = datetime.now(timezone.utc)
-    db = create_database(cfg, dry_run=dry_run)
     stage1 = Stage1Filter(profile)
     metrics = RunMetrics(dry_run=dry_run)
 

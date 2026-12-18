@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchWorkspaceData } from "@/lib/queries";
 import { isOwner } from "@/lib/auth";
 import { createMockWorkspaceData } from "@/lib/mockData";
-import { checkCvFeatureStatus } from "@/lib/cv/github";
+import { checkCvFeatureStatusWithSupabase } from "@/lib/cv/ownerConfig";
 import type { CvFeatureStatus } from "@/lib/types";
 import OffersWorkspace from "@/components/OffersWorkspace";
 import SignOutButton from "@/components/SignOutButton";
@@ -67,7 +67,7 @@ export default async function HomePage() {
 
   const [{ offers, scanRuns, error }, cvStatus] = await Promise.all([
     fetchWorkspaceData(supabase),
-    checkCvFeatureStatus(),
+    checkCvFeatureStatusWithSupabase(supabase),
   ]);
 
   if (error) {
