@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   const language: CvLanguage = body?.language === "en" ? "en" : "pl";
 
   try {
-    const templateBuffer = await resolveBaseCvDocx(supabase);
+    const templateBuffer = await resolveBaseCvDocx(supabase, language);
     const { buffer, detectedTags, unknownTags } = renderCvDocxWithReport(
       templateBuffer,
       getSampleTailoredCv(language)

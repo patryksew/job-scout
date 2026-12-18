@@ -106,6 +106,11 @@ export default function CvTemplateTestModal({
     }
   }
 
+  const hasSelectedDocx =
+    language === "en"
+      ? (cvStatus.hasDocxEn ?? cvStatus.hasDocxTemplate)
+      : (cvStatus.hasDocxPl ?? cvStatus.hasDocxTemplate);
+
   return (
     <div
       className="modal-backdrop"
@@ -132,17 +137,17 @@ export default function CvTemplateTestModal({
         </div>
 
         <div className="info-box" style={{ marginBottom: "0.95rem" }}>
-          Ten test pobiera <code>config/base_cv.docx</code> z prywatnego repo i
-          wypełnia wszystkie znaczniki przykładowymi danymi (
+          Ten test pobiera <code>base_cv_{language}.docx</code> z prywatnego
+          Supabase Storage i wypełnia wszystkie znaczniki przykładowymi danymi (
           <strong>0 tokenów LLM</strong>, działa nawet bez klucza{" "}
           <code>CV_LLM_API_KEY</code>).
         </div>
 
-        {!cvStatus.hasDocxTemplate && (
+        {!hasSelectedDocx && (
           <div className="error-box" style={{ marginBottom: "0.95rem" }}>
             <div>
-              {cvStatus.reason ||
-                "Nie znaleziono pliku config/base_cv.docx lub brak dostępu przez GITHUB_TOKEN."}
+              Brak szablonu <code>base_cv_{language}.docx</code> w Supabase.
+              Wgraj go w panelu „Dane” → „Szablony .docx”.
             </div>
             <button
               type="button"
@@ -262,7 +267,7 @@ export default function CvTemplateTestModal({
             type="submit"
             className="btn btn-primary"
             style={{ minHeight: "44px", width: "100%" }}
-            disabled={!cvStatus.hasDocxTemplate || running}
+            disabled={!hasSelectedDocx || running}
           >
             {running ? (
               <>

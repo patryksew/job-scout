@@ -5,6 +5,17 @@ export const CV_STORAGE_BUCKET = "generated-cvs";
 
 export type CvLanguage = "pl" | "en";
 
+export const CV_SECTION_IDS = [
+  "summary",
+  "experience",
+  "projects",
+  "skills",
+  "education",
+  "languages",
+] as const;
+
+export type CvSectionId = (typeof CV_SECTION_IDS)[number];
+
 export interface CvBulletItem {
   text: string;
 }
@@ -37,6 +48,24 @@ export interface CvEducationItem {
   period: string;
 }
 
+export interface CvSectionItem {
+  id: CvSectionId;
+  title: string;
+  is_summary: boolean;
+  is_experience: boolean;
+  is_projects: boolean;
+  is_skills: boolean;
+  is_education: boolean;
+  is_languages: boolean;
+  summary: string;
+  experience: CvExperienceItem[];
+  projects: CvProjectItem[];
+  skills: CvSkillGroup[];
+  skills_flat: string;
+  education: CvEducationItem[];
+  languages: string;
+}
+
 export interface TailoredCvData {
   language: CvLanguage;
   target_role: string;
@@ -54,6 +83,8 @@ export interface TailoredCvData {
   heading_skills: string;
   heading_education: string;
   heading_languages: string;
+  section_order: CvSectionId[];
+  sections: CvSectionItem[];
 }
 
 export interface OfferForCvGeneration {

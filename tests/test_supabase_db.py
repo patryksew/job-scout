@@ -433,7 +433,8 @@ def test_get_owner_config_and_parse_profile_yaml() -> None:
             json=[
                 {
                     "profile_yaml": "min_match_score: 9",
-                    "base_cv_md": "# Master CV",
+                    "base_cv_pl_md": "# Master CV PL",
+                    "base_cv_en_md": "# Master CV EN",
                     "cv_system_prompt": "Secret prompt",
                     "updated_at": "2026-12-18T12:00:00Z",
                 }
@@ -446,7 +447,8 @@ def test_get_owner_config_and_parse_profile_yaml() -> None:
         cfg_row = db_ok.get_owner_config()
         assert cfg_row is not None
         assert cfg_row["profile_yaml"] == "min_match_score: 9"
-        assert cfg_row["base_cv_md"] == "# Master CV"
+        assert cfg_row["base_cv_pl_md"] == "# Master CV PL"
+        assert cfg_row["base_cv_en_md"] == "# Master CV EN"
     finally:
         db_ok.close()
         client_ok.close()

@@ -14,10 +14,16 @@ import {
   resolveBaseCvMarkdown,
   resolvePrivateCvSystemPrompt,
 } from "@/lib/cv/ownerConfig";
-import { CvLlmError, generateTailoredCv, getCvLlmConfig } from "@/lib/cv/llm";
+import {
+  CvLlmError,
+  detectOfferLanguage,
+  generateTailoredCv,
+  getCvLlmConfig,
+} from "@/lib/cv/llm";
 import {
   CV_STORAGE_BUCKET,
   DOCX_MIME,
+  type CvLanguage,
   type OfferForCvGeneration,
 } from "@/lib/cv/types";
 
@@ -148,8 +154,11 @@ export async function POST(
 
   const body = (await request.json().catch(() => ({}))) as {
     force?: unknown;
+    language?: unknown;
   };
   const force = body?.force === true;
+  const requestedLanguage: CvLanguage | null =
+    body?.language === "pl" || body?.language === "en" ? body.language : null;
 
   if (!force) {
     const { data: cachedRow } = await supabase
@@ -210,11 +219,15 @@ export async function POST(
     );
   }
 
+  const targetLanguage: CvLanguage =
+    requestedLanguage ??
+    detectOfferLanguage(offerRow.title, String(offerRow.description));
+
   try {
     const [templateBuffer, masterCvMarkdown, privateSystemPrompt] =
       await Promise.all([
-        resolveBaseCvDocx(supabase),
-        resolveBaseCvMarkdown(supabase),
+        resolveBaseCvDocx(supabase, targetLanguage),
+        resolveBaseCvMarkdown(supabase, targetLanguage),
         resolvePrivateCvSystemPrompt(supabase),
       ]);
     const templatePlainText = extractDocxPlainText(templateBuffer);
@@ -224,6 +237,7 @@ export async function POST(
       masterCvMarkdown,
       templatePlainText,
       systemPrompt: privateSystemPrompt,
+      targetLanguage,
     });
 
     const docxBuffer = renderCvDocx(templateBuffer, tailored);
@@ -231,7 +245,7 @@ export async function POST(
     const fileName = buildCvFilename(
       offerRow.company,
       offerRow.title,
-      tailored.language
+      targetLanguage
     );
     const storagePath = `offers/${offerId}/cv.docx`;
 

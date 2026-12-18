@@ -10,6 +10,7 @@ import {
   renderCvDocxWithReport,
 } from "../src/lib/cv/docx";
 import {
+  detectOfferLanguage,
   parseAndNormalizeTailoredCv,
   resolveCvSystemPrompt,
 } from "../src/lib/cv/llm";
@@ -359,4 +360,77 @@ test("resolveCvSystemPrompt fails closed when missing and prefers CV_LLM_SYSTEM_
       process.env.CV_LLM_SYSTEM_PROMPT = prev;
     }
   }
+});
+
+test("detectOfferLanguage distinguishes Polish and English job postings", () => {
+  assert.equal(
+    detectOfferLanguage(
+      "Python Backend Developer",
+      "Wymagania: doświadczenie w Python, oferujemy pracę hybrydową w Warszawie."
+    ),
+    "pl"
+  );
+  assert.equal(
+    detectOfferLanguage(
+      "Senior Python Engineer (AI)",
+      "Requirements: 3+ years of experience with Python, FastAPI and PostgreSQL. Responsibilities: design scalable services. We offer flexible hours."
+    ),
+    "en"
+  );
+});
+
+test("renderCvDocx renders reorderable {#sections} strictly in LLM section_order", () => {
+  const reorderTemplate = buildMinimalDocx(
+    [
+      paragraphXml("{#sections}"),
+      paragraphXml("{#is_summary}[SUMMARY]{summary}{/is_summary}"),
+      paragraphXml("{#is_skills}[SKILLS]{#skills}{category}:{items}{/skills}{/is_skills}"),
+      paragraphXml("{#is_experience}[EXPERIENCE]{#experience}{role}@{company}{/experience}{/is_experience}"),
+      paragraphXml("{#is_projects}[PROJECTS]{#projects}{name}{/projects}{/is_projects}"),
+      paragraphXml("{#is_education}[EDUCATION]{#education}{school}{/education}{/is_education}"),
+      paragraphXml("{#is_languages}[LANGUAGES]{languages}{/is_languages}"),
+      paragraphXml("{/sections}"),
+    ].join("\n")
+  );
+
+  const tailored = parseAndNormalizeTailoredCv({
+    language: "pl",
+    section_order: ["skills", "projects", "summary", "experience"],
+    target_role: "Python Engineer",
+    summary: "Short bio",
+    experience: [
+      {
+        role: "Backend Dev",
+        company: "Acme",
+        period: "2024",
+        location: "Warszawa",
+        bullets: ["Built APIs"],
+      },
+    ],
+    projects: [
+      {
+        name: "Hybrid RAG",
+        tech: "Python",
+        period: "2025",
+        bullets: ["Search"],
+      },
+    ],
+    skills: [{ category: "Core", items: "Python, SQL" }],
+    education: [{ school: "WWSI", degree: "CS", period: "2024-2028" }],
+    languages: "PL, EN",
+  });
+
+  const out = extractDocxPlainText(renderCvDocx(reorderTemplate, tailored));
+  const idxSkills = out.indexOf("[SKILLS]");
+  const idxProjects = out.indexOf("[PROJECTS]");
+  const idxSummary = out.indexOf("[SUMMARY]");
+  const idxExp = out.indexOf("[EXPERIENCE]");
+  const idxEdu = out.indexOf("[EDUCATION]");
+  const idxLang = out.indexOf("[LANGUAGES]");
+
+  assert.ok(idxSkills >= 0 && idxProjects > idxSkills);
+  assert.ok(idxSummary > idxProjects);
+  assert.ok(idxExp > idxSummary);
+  // Missing sections from section_order are appended in default order without dropping data.
+  assert.ok(idxEdu > idxExp && idxLang > idxEdu);
 });

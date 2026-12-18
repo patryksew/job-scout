@@ -60,21 +60,39 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       source: "github",
       profile_yaml: profileYaml ?? "",
-      base_cv_md: baseCvMd ?? "",
+      base_cv_pl_md: baseCvMd ?? "",
       cv_system_prompt: cvSystemPrompt ?? "",
     });
   }
 
-  const row = await readOwnerConfig(supabase);
+  let row;
+  try {
+    row = await readOwnerConfig(supabase);
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Nie udało się odczytać tabeli owner_config w Supabase.",
+      },
+      { status: 503 }
+    );
+  }
+
   return NextResponse.json({
     config: {
       profile_yaml: row?.profile_yaml ?? "",
-      base_cv_md: row?.base_cv_md ?? "",
+      base_cv_pl_md: row?.base_cv_pl_md ?? "",
+      base_cv_en_md: row?.base_cv_en_md ?? "",
       cv_system_prompt: row?.cv_system_prompt ?? "",
-      docx_file_name: row?.docx_file_name ?? null,
-      docx_updated_at: row?.docx_updated_at ?? null,
+      docx_pl_file_name: row?.docx_pl_file_name ?? null,
+      docx_pl_updated_at: row?.docx_pl_updated_at ?? null,
+      has_supabase_docx_pl: Boolean(row?.docx_pl_storage_path),
+      docx_en_file_name: row?.docx_en_file_name ?? null,
+      docx_en_updated_at: row?.docx_en_updated_at ?? null,
+      has_supabase_docx_en: Boolean(row?.docx_en_storage_path),
       updated_at: row?.updated_at ?? null,
-      has_supabase_docx: Boolean(row?.docx_storage_path),
     },
     has_env_prompt: Boolean(process.env.CV_LLM_SYSTEM_PROMPT?.trim()),
     has_github_config: Boolean(
@@ -92,7 +110,8 @@ export async function PUT(request: NextRequest) {
 
   let body: {
     profile_yaml?: unknown;
-    base_cv_md?: unknown;
+    base_cv_pl_md?: unknown;
+    base_cv_en_md?: unknown;
     cv_system_prompt?: unknown;
   };
   try {
@@ -118,11 +137,13 @@ export async function PUT(request: NextRequest) {
   };
 
   let profileYaml: string | null;
-  let baseCvMd: string | null;
+  let baseCvPlMd: string | null;
+  let baseCvEnMd: string | null;
   let cvSystemPrompt: string | null;
   try {
     profileYaml = normalizeField(body.profile_yaml, "profile.yaml");
-    baseCvMd = normalizeField(body.base_cv_md, "base_cv.md");
+    baseCvPlMd = normalizeField(body.base_cv_pl_md, "base_cv_pl.md");
+    baseCvEnMd = normalizeField(body.base_cv_en_md, "base_cv_en.md");
     cvSystemPrompt = normalizeField(body.cv_system_prompt, "cv_system_prompt.md");
   } catch (err) {
     return NextResponse.json(
@@ -154,7 +175,8 @@ export async function PUT(request: NextRequest) {
     {
       singleton: true,
       profile_yaml: profileYaml,
-      base_cv_md: baseCvMd,
+      base_cv_pl_md: baseCvPlMd,
+      base_cv_en_md: baseCvEnMd,
       cv_system_prompt: cvSystemPrompt,
       updated_at: nowIso,
     },
@@ -166,7 +188,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Nie udało się zapisać ustawień w Supabase. Upewnij się, że migracja 003_owner_config.sql została uruchomiona.",
+          "Nie udało się zapisać ustawień w Supabase. Upewnij się, że migracje 003_owner_config.sql oraz 004_split_cv_lang.sql zostały uruchomione.",
       },
       { status: 500 }
     );

@@ -28,6 +28,8 @@ export interface GeneratedCvMeta {
 export interface CvFeatureStatus {
   ready: boolean;
   hasDocxTemplate: boolean;
+  hasDocxPl?: boolean;
+  hasDocxEn?: boolean;
   hasGitHubConfig: boolean;
   hasLlmConfig: boolean;
   reason?: string;

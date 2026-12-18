@@ -5,33 +5,44 @@ import { buildContentDisposition } from "@/lib/cv/docx";
 import { CvConfigError } from "@/lib/cv/github";
 import {
   OWNER_ASSETS_BUCKET,
-  OWNER_DOCX_PATH,
+  ownerDocxStoragePath,
   readOwnerConfig,
   resolveBaseCvDocx,
 } from "@/lib/cv/ownerConfig";
-import { DOCX_MIME } from "@/lib/cv/types";
+import { DOCX_MIME, type CvLanguage } from "@/lib/cv/types";
 
 export const runtime = "nodejs";
 
 const MAX_DOCX_BYTES = 10 * 1024 * 1024;
 
-export async function GET() {
+function parseLanguage(raw: string | null | undefined): CvLanguage {
+  return raw?.trim().toLowerCase() === "en" ? "en" : "pl";
+}
+
+export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const auth = await requireOwner(supabase);
   if (!auth.ok) {
     return auth.response;
   }
 
+  const language = parseLanguage(request.nextUrl.searchParams.get("lang"));
+  const defaultFileName = language === "en" ? "base_cv_en.docx" : "base_cv_pl.docx";
+
   try {
     const cfg = await readOwnerConfig(supabase);
-    if (!cfg?.docx_storage_path) {
+    const storagePath =
+      language === "en" ? cfg?.docx_en_storage_path : cfg?.docx_pl_storage_path;
+    if (!storagePath) {
       return NextResponse.json(
-        { error: "Brak szablonu base_cv.docx w Supabase." },
+        { error: `Brak szablonu ${defaultFileName} w Supabase.` },
         { status: 404 }
       );
     }
-    const buffer = await resolveBaseCvDocx(supabase);
-    const fileName = cfg.docx_file_name?.trim() || "base_cv.docx";
+    const buffer = await resolveBaseCvDocx(supabase, language);
+    const rawFileName =
+      language === "en" ? cfg?.docx_en_file_name : cfg?.docx_pl_file_name;
+    const fileName = rawFileName?.trim() || defaultFileName;
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
@@ -47,7 +58,7 @@ export async function GET() {
     }
     console.error("GET /api/settings/docx unexpected error:", err);
     return NextResponse.json(
-      { error: "Nie udało się pobrać pliku base_cv.docx." },
+      { error: `Nie udało się pobrać pliku ${defaultFileName}.` },
       { status: 500 }
     );
   }
@@ -69,6 +80,10 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+
+  const rawLang = formData.get("lang");
+  const language = parseLanguage(typeof rawLang === "string" ? rawLang : null);
+  const storagePath = ownerDocxStoragePath(language);
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
@@ -102,7 +117,7 @@ export async function POST(request: NextRequest) {
 
   const { error: uploadErr } = await supabase.storage
     .from(OWNER_ASSETS_BUCKET)
-    .upload(OWNER_DOCX_PATH, bytes, {
+    .upload(storagePath, bytes, {
       upsert: true,
       contentType: DOCX_MIME,
     });
@@ -120,51 +135,78 @@ export async function POST(request: NextRequest) {
 
   const nowIso = new Date().toISOString();
   const safeName = file.name.slice(0, 120);
-  const { error: dbErr } = await supabase.from("owner_config").upsert(
-    {
-      singleton: true,
-      docx_storage_path: OWNER_DOCX_PATH,
-      docx_file_name: safeName,
-      docx_updated_at: nowIso,
-      updated_at: nowIso,
-    },
-    { onConflict: "singleton" }
-  );
+  const updatePayload: Record<string, string | boolean | null> =
+    language === "en"
+      ? {
+          singleton: true,
+          docx_en_storage_path: storagePath,
+          docx_en_file_name: safeName,
+          docx_en_updated_at: nowIso,
+          updated_at: nowIso,
+        }
+      : {
+          singleton: true,
+          docx_pl_storage_path: storagePath,
+          docx_pl_file_name: safeName,
+          docx_pl_updated_at: nowIso,
+          updated_at: nowIso,
+        };
+
+  const { error: dbErr } = await supabase
+    .from("owner_config")
+    .upsert(updatePayload, { onConflict: "singleton" });
 
   if (dbErr) {
     console.error("POST /api/settings/docx metadata error:", dbErr.message);
     return NextResponse.json(
-      { error: "Nie udało się zapisać metadanych szablonu .docx." },
+      {
+        error:
+          "Nie udało się zapisać metadanych szablonu .docx. Upewnij się, że migracja 004_split_cv_lang.sql została uruchomiona.",
+      },
       { status: 500 }
     );
   }
 
   return NextResponse.json({
     ok: true,
-    docx_file_name: safeName,
-    docx_updated_at: nowIso,
+    language,
+    file_name: safeName,
+    updated_at: nowIso,
   });
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   const supabase = await createClient();
   const auth = await requireOwner(supabase);
   if (!auth.ok) {
     return auth.response;
   }
 
-  await supabase.storage.from(OWNER_ASSETS_BUCKET).remove([OWNER_DOCX_PATH]);
+  const language = parseLanguage(request.nextUrl.searchParams.get("lang"));
+  const storagePath = ownerDocxStoragePath(language);
+
+  await supabase.storage.from(OWNER_ASSETS_BUCKET).remove([storagePath]);
   const nowIso = new Date().toISOString();
-  const { error } = await supabase.from("owner_config").upsert(
-    {
-      singleton: true,
-      docx_storage_path: null,
-      docx_file_name: null,
-      docx_updated_at: null,
-      updated_at: nowIso,
-    },
-    { onConflict: "singleton" }
-  );
+  const updatePayload: Record<string, string | boolean | null> =
+    language === "en"
+      ? {
+          singleton: true,
+          docx_en_storage_path: null,
+          docx_en_file_name: null,
+          docx_en_updated_at: null,
+          updated_at: nowIso,
+        }
+      : {
+          singleton: true,
+          docx_pl_storage_path: null,
+          docx_pl_file_name: null,
+          docx_pl_updated_at: null,
+          updated_at: nowIso,
+        };
+
+  const { error } = await supabase
+    .from("owner_config")
+    .upsert(updatePayload, { onConflict: "singleton" });
 
   if (error) {
     console.error("DELETE /api/settings/docx metadata error:", error.message);
@@ -174,5 +216,5 @@ export async function DELETE() {
     );
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, language });
 }

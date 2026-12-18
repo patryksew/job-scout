@@ -197,15 +197,15 @@ async def execute_run(
         profile = parse_profile_yaml(remote_profile_yaml, "supabase:owner_config.profile_yaml")
         out.print("[dim]Załadowano profile.yaml z Supabase (owner_config).[/dim]")
 
-        remote_base_cv = str(owner_cfg.get("base_cv_md") or "").strip()
+        remote_base_cv = str(owner_cfg.get("base_cv_pl_md") or "").strip()
         if not dry_run:
             if not remote_base_cv:
                 raise ValueError(
-                    "Brak base_cv.md w tabeli Supabase owner_config. "
-                    "Uzupełnij go w aplikacji webowej (przycisk 'Dane' → 'base_cv.md')."
+                    "Brak base_cv_pl.md w tabeli Supabase owner_config. "
+                    "Uzupełnij go w aplikacji webowej (przycisk 'Dane' → 'base_cv_pl.md')."
                 )
             base_cv = remote_base_cv
-            out.print("[dim]Załadowano base_cv.md z Supabase (owner_config).[/dim]")
+            out.print("[dim]Załadowano base_cv_pl.md z Supabase (owner_config).[/dim]")
             cfg.require_api_key()
         else:
             base_cv = remote_base_cv

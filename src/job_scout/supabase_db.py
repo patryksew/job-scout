@@ -324,7 +324,7 @@ class SupabaseDatabaseManager:
         resp = self._client.get(
             self._rest_url("owner_config"),
             params={
-                "select": "profile_yaml,base_cv_md,cv_system_prompt,updated_at",
+                "select": "profile_yaml,base_cv_pl_md,base_cv_en_md,cv_system_prompt,updated_at",
                 "limit": "1",
             },
             headers=self._headers(),

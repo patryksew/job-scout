@@ -125,8 +125,52 @@ email@... | +48 ... | GitHub | LinkedIn
    `docxtemplater` (z włączonym `paragraphLoop: true`) usunie linie samego znacznika otwierającego/zamykającego i powieli wyłącznie punktowany akapit z zachowaniem stylu listy z Worda. To samo działa dla `{#experience}` / `{/experience}` oraz `{#projects}` / `{/projects}`.
 3. **Pętle wewnątrz tabel:**
    Jeśli używasz dwukolumnowego układu (np. po lewej `skills`, po prawej `experience`), tagi otwierające `{#experience}` i zamykające `{/experience}` muszą znajdować się **w tej samej komórce tabeli** (albo obejmować cały wiersz tabeli). Nie otwieraj pętli w jednej komórce, a nie zamykaj w drugiej.
-4. **Automatyczny dobór języka (PL / EN):**
-   Model sam wykrywa język ogłoszenia — jeśli użyjesz znaczników `{heading_*}` i `{rodo_clause}`, cały dokument (łącznie z nagłówkami i RODO) będzie spójny językowo z wygenerowaną treścią.
+4. **Dwa oddzielne pliki (PL i EN) oraz zmiana kolejności sekcji (`{#sections}`):**
+   - Aplikacja używa osobnych par: **`base_cv_pl.md` + `base_cv_pl.docx`** dla polskich ofert oraz **`base_cv_en.md` + `base_cv_en.docx`** dla angielskich ofert (model modyfikuje treść w tym samym języku, bez tłumaczenia całego CV).
+   - Jeśli chcesz, aby model mógł **zamieniać kolejność sekcji** (zgodnie z instrukcją `section_order` w Twoim prywatnym prompcie `Prompt CV`) przy **100% zachowaniu Twojego formatowania Worda**, owiń sekcje jedną pętlą `{#sections}...{/sections}` z blokami warunkowymi:
+   ```text
+   {#sections}
+   {#is_summary}
+   PROFIL ZAWODOWY
+   {summary}
+   {/is_summary}
+   {#is_experience}
+   DOŚWIADCZENIE
+   {#experience}
+   {role} — {company} ({period})
+   {#bullets}
+   • {text}
+   {/bullets}
+   {/experience}
+   {/is_experience}
+   {#is_projects}
+   PROJEKTY
+   {#projects}
+   {name} [{tech}]
+   {#bullets}
+   • {text}
+   {/bullets}
+   {/projects}
+   {/is_projects}
+   {#is_skills}
+   UMIEJĘTNOŚCI
+   {#skills}
+   {category}: {items}
+   {/skills}
+   {/is_skills}
+   {#is_education}
+   WYKSZTAŁCENIE
+   {#education}
+   {school} — {degree} ({period})
+   {/education}
+   {/is_education}
+   {#is_languages}
+   JĘZYKI
+   {languages}
+   {/is_languages}
+   {/sections}
+   ```
+   Dozwolone nazwy sekcji w `section_order`: `summary`, `experience`, `projects`, `skills`, `education`, `languages`. Nagłówki wewnątrz `{#is_*}` wpisujesz na stałe w swoim stylu (po polsku w `base_cv_pl.docx` i po angielsku w `base_cv_en.docx`).
 
 ---
 

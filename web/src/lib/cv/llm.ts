@@ -1,12 +1,15 @@
 import { CvConfigError } from "./github";
-import type {
-  CvEducationItem,
-  CvExperienceItem,
-  CvLanguage,
-  CvProjectItem,
-  CvSkillGroup,
-  OfferForCvGeneration,
-  TailoredCvData,
+import {
+  CV_SECTION_IDS,
+  type CvEducationItem,
+  type CvExperienceItem,
+  type CvLanguage,
+  type CvProjectItem,
+  type CvSectionId,
+  type CvSectionItem,
+  type CvSkillGroup,
+  type OfferForCvGeneration,
+  type TailoredCvData,
 } from "./types";
 
 const MAX_DESCRIPTION_CHARS = 24_000;
@@ -43,9 +46,17 @@ export const TAILORED_CV_JSON_SCHEMA = {
     "skills",
     "education",
     "languages",
+    "section_order",
   ],
   properties: {
     language: { type: "string", enum: ["pl", "en"] },
+    section_order: {
+      type: "array",
+      items: {
+        type: "string",
+        enum: [...CV_SECTION_IDS],
+      },
+    },
     target_role: { type: "string" },
     summary: { type: "string" },
     experience: {
@@ -230,6 +241,18 @@ export function parseAndNormalizeTailoredCv(rawJson: unknown): TailoredCvData {
     .filter((item) => Boolean(item.school || item.degree));
 
   const languages = cleanPlainText(obj.languages);
+  const headings = localizedHeadings(language);
+  const section_order = normalizeSectionOrder(obj.section_order);
+  const sections = buildSections(section_order, {
+    summary,
+    experience,
+    projects,
+    skills,
+    skills_flat,
+    education,
+    languages,
+    headings,
+  });
 
   return {
     language,
@@ -241,8 +264,107 @@ export function parseAndNormalizeTailoredCv(rawJson: unknown): TailoredCvData {
     skills_flat,
     education,
     languages,
-    ...localizedHeadings(language),
+    ...headings,
+    section_order,
+    sections,
   };
+}
+
+export function detectOfferLanguage(title: string, description: string): CvLanguage {
+  const sample = `${title}\n${description}`.toLowerCase();
+  const polishDiacritics = (sample.match(/[ąćęłńóśźż]/g) ?? []).length;
+  const polishMarkers =
+    sample.match(
+      /\b(wymagania|oferujemy|doświadczenie|stanowisko|obowiązki|umiejętności|praca|zespół|mile widziane|znajomość|tworzenie|rozwój|wykształcenie|zadania|będziesz|nasz|twoje|wynagrodzenie)\b/g
+    )?.length ?? 0;
+  const englishMarkers =
+    sample.match(
+      /\b(requirements|responsibilities|experience|benefits|we offer|you will|skills|team|nice to have|knowledge|software|development|role|about us|position|qualifications|engineering)\b/g
+    )?.length ?? 0;
+
+  if (polishDiacritics >= 5 || polishMarkers > englishMarkers) {
+    return "pl";
+  }
+  if (englishMarkers > 0) {
+    return "en";
+  }
+  return "pl";
+}
+
+function normalizeSectionOrder(raw: unknown): CvSectionId[] {
+  const validSet = new Set<string>(CV_SECTION_IDS);
+  const result: CvSectionId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === "string") {
+        const cleaned = item.trim().toLowerCase();
+        if (validSet.has(cleaned) && !result.includes(cleaned as CvSectionId)) {
+          result.push(cleaned as CvSectionId);
+        }
+      }
+    }
+  }
+  for (const id of CV_SECTION_IDS) {
+    if (!result.includes(id)) {
+      result.push(id);
+    }
+  }
+  return result;
+}
+
+function buildSections(
+  order: CvSectionId[],
+  content: {
+    summary: string;
+    experience: CvExperienceItem[];
+    projects: CvProjectItem[];
+    skills: CvSkillGroup[];
+    skills_flat: string;
+    education: CvEducationItem[];
+    languages: string;
+    headings: ReturnType<typeof localizedHeadings>;
+  }
+): CvSectionItem[] {
+  const titleMap: Record<CvSectionId, string> = {
+    summary: content.headings.heading_summary,
+    experience: content.headings.heading_experience,
+    projects: content.headings.heading_projects,
+    skills: content.headings.heading_skills,
+    education: content.headings.heading_education,
+    languages: content.headings.heading_languages,
+  };
+
+  const items: CvSectionItem[] = [];
+  for (const id of order) {
+    const hasData =
+      (id === "summary" && Boolean(content.summary)) ||
+      (id === "experience" && content.experience.length > 0) ||
+      (id === "projects" && content.projects.length > 0) ||
+      (id === "skills" && content.skills.length > 0) ||
+      (id === "education" && content.education.length > 0) ||
+      (id === "languages" && Boolean(content.languages));
+
+    if (!hasData) continue;
+
+    items.push({
+      id,
+      title: titleMap[id],
+      is_summary: id === "summary",
+      is_experience: id === "experience",
+      is_projects: id === "projects",
+      is_skills: id === "skills",
+      is_education: id === "education",
+      is_languages: id === "languages",
+      summary: id === "summary" ? content.summary : "",
+      experience: id === "experience" ? content.experience : [],
+      projects: id === "projects" ? content.projects : [],
+      skills: id === "skills" ? content.skills : [],
+      skills_flat: id === "skills" ? content.skills_flat : "",
+      education: id === "education" ? content.education : [],
+      languages: id === "languages" ? content.languages : "",
+    });
+  }
+  return items;
 }
 
 function stripJsonCodeFence(content: string): string {
@@ -255,6 +377,7 @@ function buildUserPrompt(params: {
   offer: OfferForCvGeneration;
   masterCvMarkdown: string | null;
   templatePlainText: string;
+  targetLanguage?: CvLanguage;
 }): string {
   const { offer, masterCvMarkdown, templatePlainText } = params;
 
@@ -305,18 +428,20 @@ function buildUserPrompt(params: {
       ? `${rawDesc.slice(0, MAX_DESCRIPTION_CHARS)}\n\n[...treść ogłoszenia skrócona...]`
       : rawDesc;
 
+  const langLabel = params.targetLanguage === "en" ? "en" : "pl";
   const masterSections: string[] = [];
   if (masterCvMarkdown) {
-    masterSections.push(`### Master CV (config/base_cv.md):\n${masterCvMarkdown}`);
+    masterSections.push(`### Bazowe CV (base_cv_${langLabel}.md):\n${masterCvMarkdown}`);
   }
   if (templatePlainText) {
     masterSections.push(
-      `### Tekst wyciągnięty z szablonu Word (config/base_cv.docx):\n${templatePlainText}`
+      `### Tekst wyciągnięty z szablonu Word (base_cv_${langLabel}.docx):\n${templatePlainText}`
     );
   }
 
   return [
-    `## DANE KANDYDATA (MASTER CV)`,
+    `## DANE KANDYDATA (MASTER CV — język: ${langLabel.toUpperCase()})`,
+    `Modyfikujesz gotowe bazowe CV w języku ${langLabel.toUpperCase()}. Ustaw w JSON "language": "${langLabel}" i wszystkie pola zwróć w języku ${langLabel.toUpperCase()} (nie tłumacz między językami).`,
     masterSections.join("\n\n") || "Brak dodatkowego opisu Master CV.",
     ``,
     `## DOCELOWA OFERTA PRACY`,
@@ -398,6 +523,7 @@ export async function generateTailoredCv(params: {
   masterCvMarkdown: string | null;
   templatePlainText: string;
   systemPrompt?: string | null;
+  targetLanguage?: CvLanguage;
 }): Promise<{ data: TailoredCvData; model: string }> {
   const { apiKey, baseUrl, model, reasoningEffort } = getCvLlmConfig();
   if (!apiKey || !model) {
