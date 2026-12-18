@@ -22,7 +22,6 @@ def _sample_profile() -> ProfileConfig:
         exclude_keywords=["PHP", "5+ years"],
         allowed_workplace_types=["remote", "hybrid"],
         allowed_cities=["Warszawa", "Warsaw"],
-        min_salary_pln=9000,
         preferences={"target_levels": ["junior", "mid", "regular"]},
     )
 

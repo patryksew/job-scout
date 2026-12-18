@@ -42,7 +42,6 @@ def _sample_profile() -> ProfileConfig:
         exclude_keywords=["5+ years", "PHP", "Principal"],
         allowed_workplace_types=["remote", "hybrid"],
         allowed_cities=["Warszawa", "Warsaw"],
-        min_salary_pln=9000,
         preferences={"target_levels": ["junior", "mid"]},
         free_text_expectations="Szukam roli Python/AI/Go w Warszawie lub zdalnie.",
     )
@@ -120,7 +119,7 @@ def test_stage1_filter_and_rejection_log(tmp_path: Path) -> None:
         assert stage1.filter_offer(hybrid_gdansk) == "Workplace mismatch: hybrid in Gdańsk"
 
         low_salary = _sample_offer(external_id="3", salary_min_pln=5000, salary_max_pln=8000)
-        assert stage1.filter_offer(low_salary) == "Salary too low: max 8000 PLN < min 9000 PLN"
+        assert stage1.filter_offer(low_salary) is None
 
         undisclosed_salary = _sample_offer(
             external_id="4", salary_min_pln=None, salary_max_pln=None
@@ -441,7 +440,6 @@ hard_filters:
   exclude_keywords: ["5+ years"]
   allowed_workplace_types: ["remote", "hybrid"]
   allowed_cities: ["Warszawa", "Warsaw"]
-  min_salary_pln: 7000
 preferences:
   primary_focus: ["AI Engineering"]
 free_text_expectations: "Szukam roli Python/AI."
@@ -450,7 +448,6 @@ free_text_expectations: "Szukam roli Python/AI."
     )
     profile = load_profile(nested_yaml)
     assert profile.min_match_score == 5
-    assert profile.min_salary_pln == 7000
     assert "python" in profile.must_have_any_tech
     assert "5+ years" in profile.exclude_keywords
     assert "Warszawa" in profile.allowed_cities

@@ -34,7 +34,7 @@ Pracuj.pl IT (SSR __NEXT_DATA__)┘
   - **Pracuj.pl IT (`pracuj.pl`):** Tightly scoped `it.pracuj.pl` SSR `__NEXT_DATA__` queries (`its=backend,ai-ml,big-data-science`, Junior/Mid `et` levels, Warsaw & remote) to avoid pulling irrelevant listings.
 - **Cross-Portal Deduplication (`sqlite3`):** Skips seen `(source, external_id)` offers and detects cross-posted duplicates within 30 days via a normalized `(company, title)` SHA-256 fingerprint (stripping legal suffixes like `Sp. z o.o.`, `S.A.`, city/remote/gender tags, punctuation, and extra spaces) with safe automatic SQLite schema migration (`ALTER TABLE`).
 - **Two-Stage Filtering & Calibration Log:**
-  - **Stage 1 (`filter.py`):** Deterministic filtering (`must_have_any_tech` with word boundaries, `exclude_keywords`, `allowed_workplace_types`, `allowed_cities`, and `min_salary_pln` while preserving undisclosed salaries).
+  - **Stage 1 (`filter.py`):** Deterministic filtering (`must_have_any_tech` with word boundaries, `exclude_keywords`, `allowed_workplace_types`, and `allowed_cities`).
   - **Stage 2 (`evaluator.py`):** Concurrent evaluation via OpenAI-compatible cloud endpoints (Google Gemini, OpenRouter, or OpenAI) using Structured Outputs (`JobEvaluation` Pydantic schema) with `reasoning_effort` support and exponential backoff retries.
   - **Auditability:** Every rule and LLM rejection is saved to `data/rejected_log.jsonl` with its exact reason to spot false negatives and calibrate `config/profile.yaml`.
 - **Interactive Reports (`reporter.py`):**

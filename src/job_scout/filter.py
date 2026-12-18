@@ -57,15 +57,6 @@ class Stage1Filter:
 
         return None
 
-    def check_salary(self, offer: JobOffer) -> str | None:
-        """Reject only when max salary is disclosed and strictly below min_salary_pln."""
-        min_sal = self.profile.min_salary_pln
-        if min_sal is None or offer.salary_max_pln is None:
-            return None
-        if offer.salary_max_pln < min_sal:
-            return f"Salary too low: max {offer.salary_max_pln} PLN < min {min_sal} PLN"
-        return None
-
     def check_excluded_keywords(self, text_sources: list[str]) -> str | None:
         """Return rejection reason if any deal-breaker keyword matches."""
         combined = "\n".join(part for part in text_sources if part)
@@ -92,8 +83,6 @@ class Stage1Filter:
         """Run lightweight Stage 1 checks on list-level metadata before fetching full detail."""
         if reason := self.check_workplace_and_location(offer):
             return reason
-        if reason := self.check_salary(offer):
-            return reason
 
         text_sources = [offer.title, offer.experience_level or "", *offer.skill_names()]
         if reason := self.check_excluded_keywords(text_sources):
@@ -109,8 +98,6 @@ class Stage1Filter:
     def filter_offer(self, offer: JobOffer) -> str | None:
         """Run full Stage 1 deterministic rules on a complete JobOffer."""
         if reason := self.check_workplace_and_location(offer):
-            return reason
-        if reason := self.check_salary(offer):
             return reason
 
         text_sources = [

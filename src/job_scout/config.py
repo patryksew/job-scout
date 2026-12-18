@@ -107,7 +107,6 @@ class ProfileConfig(BaseModel):
     exclude_keywords: list[str] = Field(default_factory=list)
     allowed_workplace_types: list[str] = Field(default_factory=lambda: ["remote", "hybrid"])
     allowed_cities: list[str] = Field(default_factory=list)
-    min_salary_pln: int | None = None
     preferences: dict[str, Any] = Field(default_factory=dict)
     free_text_expectations: str = ""
     sources: dict[str, SourceConfig] = Field(default_factory=dict)
