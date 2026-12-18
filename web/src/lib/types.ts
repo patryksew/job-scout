@@ -12,7 +12,6 @@ export interface JobEvaluation {
   is_recommended: boolean;
   one_line_pitch: string;
   red_flags: string[];
-  cv_focus_tips: string[];
   rejection_reason?: string | null;
 }
 

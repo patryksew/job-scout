@@ -65,7 +65,7 @@ Pracuj.pl IT (SSR __NEXT_DATA__)┘
    cp config/base_cv.example.md config/base_cv.md
    ```
    - `config/profile.yaml` — Stage 1 deterministic rules, `min_match_score`, and Stage 2 expectations (gitignored).
-   - `config/base_cv.md` — your baseline Markdown CV used for Stage 2 scoring and tailored `cv_focus_tips` (gitignored).
+   - `config/base_cv.md` — your baseline Markdown CV used for Stage 2 scoring (gitignored).
 
 ## CLI Usage
 

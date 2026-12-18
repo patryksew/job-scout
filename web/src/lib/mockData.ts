@@ -36,11 +36,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Produktowy fintech B2B z 100% pracą zdalną, przejrzystymi widełkami i nowoczesnym stackiem TypeScript + Python.",
         red_flags: [],
-        cv_focus_tips: [
-          "Podkreśl doświadczenie w architekturze aplikacji Next.js SSR oraz projektowaniu API w Pythonie.",
-          "Wskaż konkretne projekty z PostgreSQL (optymalizacja zapytań, migracje schematu).",
-          "Wspomnij o pracy blisko produktu i samodzielnym dowożeniu feature'ów end-to-end.",
-        ],
       },
       published_at: hoursAgo(nowMs, 5),
       created_at: hoursAgo(nowMs, 2),
@@ -75,10 +70,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Budowa produkcyjnych pipeline'ów LLM i API w FastAPI dla platformy wspierającej diagnostykę medyczną.",
         red_flags: ["Środowisko regulowane (wymagana dokumentacja ISO/MDR)"],
-        cv_focus_tips: [
-          "Wyeksponuj wdrożenia narzędzi opartych o LLM (ewaluacja promptów, structured outputs, kontrola kosztów).",
-          "Opisz doświadczenie w asynchronicznym Pythonie (FastAPI, kolejki zadań, testy integracyjne).",
-        ],
       },
       published_at: hoursAgo(nowMs, 9),
       created_at: hoursAgo(nowMs, 3),
@@ -113,10 +104,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Wysoki wpływ na architekturę platformy płatniczej i automatyzację CI/CD dla 6 zespołów produktowych.",
         red_flags: ["Wymagany 1 dzień w tygodniu w biurze w Warszawie"],
-        cv_focus_tips: [
-          "Pokaż mierzalne usprawnienia DX (skrócenie czasu buildów, standaryzacja deploymentów).",
-          "Dodaj przykłady decyzji architektonicznych (RFC/ADR) wdrażanych między zespołami.",
-        ],
       },
       published_at: daysAgo(nowMs, 1, 4),
       created_at: hoursAgo(nowMs, 4),
@@ -151,10 +138,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Rozwój analitycznego dashboardu SaaS z naciskiem na wydajność renderowania dużych tabel i dostępność.",
         red_flags: [],
-        cv_focus_tips: [
-          "Opisz optymalizację wydajności w React (profilowanie, wirtualizacja list, redukcja re-renderów).",
-          "Wspomnij o budowaniu spójnego systemu komponentów oraz testach E2E w Playwright.",
-        ],
       },
       published_at: daysAgo(nowMs, 1, 10),
       created_at: daysAgo(nowMs, 1, 2),
@@ -189,10 +172,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Nowoczesny stack danych w chmurze GCP bez legacy Hadoop, z bezpośrednim kontaktem z zespołem analitycznym.",
         red_flags: ["Część projektów realizowana dla klientów zewnętrznych (model software house)"],
-        cv_focus_tips: [
-          "Podkreśl doświadczenie w budowaniu niezawodnych pipeline'ów ETL/ELT i testów jakości danych.",
-          "Zaznacz znajomość modelowania danych oraz optymalizacji kosztów zapytań w chmurze.",
-        ],
       },
       published_at: daysAgo(nowMs, 2, 5),
       created_at: daysAgo(nowMs, 2, 1),
@@ -227,10 +206,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Stabilny e-commerce z dużym ruchem w Europie Środkowej — praca nad systemem zamówień i integracjami.",
         red_flags: ["Dyżury on-call 1 tydzień w miesiącu (dodatkowo płatne)"],
-        cv_focus_tips: [
-          "Wypunktuj doświadczenie z systemami kolejkowymi i przetwarzaniem zdarzeń w wysokiej skali.",
-          "Pokaż dbałość o obserwowalność (metryki, tracing, alerting) w usługach Node.js.",
-        ],
       },
       published_at: daysAgo(nowMs, 3, 2),
       created_at: daysAgo(nowMs, 2, 18),
@@ -265,10 +240,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Infrastruktura dla sieci ładowarek EV — duża autonomia w projektowaniu observability i niezawodności.",
         red_flags: ["Młody zespół SRE (dużo porządkowania procesów od podstaw)"],
-        cv_focus_tips: [
-          "Wyróżnij doświadczenie w Infrastructure as Code (Terraform) i zarządzaniu klastrami EKS.",
-          "Opisz wdrożenia SLO/SLI oraz automatyzację reakcji na incydenty.",
-        ],
       },
       published_at: daysAgo(nowMs, 4, 8),
       created_at: daysAgo(nowMs, 4, 1),
@@ -303,10 +274,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Hybrydowe wyszukiwanie semantyczne i ranking wyników na dużym korpusie dokumentów biznesowych.",
         red_flags: ["2 dni w tygodniu w biurze", "Mniejszy zespół — rola łączy ML i backend"],
-        cv_focus_tips: [
-          "Opisz praktyczne projekty z wyszukiwaniem wektorowym / BM25 i metrykami jakości (MRR, NDCG).",
-          "Pokaż umiejętność wdrażania modeli do produkcji, a nie tylko eksperymenty w notebookach.",
-        ],
       },
       published_at: daysAgo(nowMs, 6, 3),
       created_at: daysAgo(nowMs, 5, 12),
@@ -340,10 +307,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Ciekawa domena optymalizacji tras logistycznych, ale praca stacjonarna i brak podanych widełek.",
         red_flags: ["Brak widełek w ogłoszeniu", "Praca stacjonarna (Wrocław)"],
-        cv_focus_tips: [
-          "Podkreśl doświadczenie w budowaniu paneli operacyjnych i integracji z zewnętrznymi API.",
-          "Zapytaj o widełki oraz elastyczność trybu pracy już na pierwszym screeningu.",
-        ],
       },
       published_at: daysAgo(nowMs, 8, 6),
       created_at: daysAgo(nowMs, 8, 2),
@@ -377,9 +340,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Praca zdalna z nowoczesnym stackiem Go/gRPC, jednak widełki poniżej górnego przedziału dla roli seniorskiej.",
         red_flags: ["Dolne widełki dla poziomu Senior", "Niejasna ścieżka rozwoju w ogłoszeniu"],
-        cv_focus_tips: [
-          "Jeśli zdecydujesz się aplikować, zaakcentuj doświadczenie z gRPC i projektowaniem wysokowydajnych usług.",
-        ],
       },
       published_at: daysAgo(nowMs, 12, 4),
       created_at: daysAgo(nowMs, 11, 20),
@@ -414,10 +374,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Rola o bardzo dużym wpływie technicznym w europejskim fintechu — świetne widełki i kultura engineering-first.",
         red_flags: [],
-        cv_focus_tips: [
-          "Pokaż konkretne przypadki skalowania systemów rozproszonych i prowadzenia krytycznych migracji.",
-          "Podkreśl mentoring starszych inżynierów oraz wpływ na roadmapę techniczną.",
-        ],
       },
       published_at: daysAgo(nowMs, 2, 10),
       created_at: daysAgo(nowMs, 2, 4),
@@ -459,10 +415,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Mały, zwinny zespół budujący narzędzia SaaS z AI — szybkie iteracje bez zbędnej biurokracji.",
         red_flags: ["Startup na wczesnym etapie (Seed) — wysoka dynamika zmian"],
-        cv_focus_tips: [
-          "Pokaż własne projekty produktowe i przykłady szybkiego prototypowania MVP.",
-          "Zaznacz komfort pracy z pełnym stosem (UI, backend, baza danych, integracje AI).",
-        ],
       },
       published_at: daysAgo(nowMs, 4, 2),
       created_at: daysAgo(nowMs, 3, 18),
@@ -497,10 +449,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Prowadzenie 7-osobowego zespołu backendowego przy przebudowie kluczowego API bankowości cyfrowej.",
         red_flags: ["Wymagane 2 dni w tygodniu w biurze w Warszawie"],
-        cv_focus_tips: [
-          "Wyeksponuj doświadczenie w projektowaniu bezpiecznych API i audytowalnych systemów finansowych.",
-          "Przygotuj przykłady pracy nad jakością kodu i wspierania rozwoju zespołu.",
-        ],
       },
       published_at: daysAgo(nowMs, 6, 12),
       created_at: daysAgo(nowMs, 6, 2),
@@ -535,10 +483,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         one_line_pitch:
           "Narzędzia chmurowe dla zespołów deweloperskich — pełna praca zdalna i silna kultura code review.",
         red_flags: [],
-        cv_focus_tips: [
-          "Opisz projekty z GraphQL (projektowanie schematów, cache po stronie klienta).",
-          "Podkreśl dbałość o testy automatyczne i przejrzystą architekturę frontendu.",
-        ],
       },
       published_at: daysAgo(nowMs, 10, 5),
       created_at: daysAgo(nowMs, 9, 14),
@@ -574,9 +518,6 @@ export function createMockOffers(nowMs: number = Date.now()): OfferRow[] {
         red_flags: [
           "Legacy monolit w trakcie wieloletniej migracji",
           "Praca wyłącznie z biura (5 dni w tygodniu)",
-        ],
-        cv_focus_tips: [
-          "Oferta odbiega od preferowanego profilu — warto rozważyć tylko przy chęci pracy lokalnej w Gdańsku.",
         ],
       },
       published_at: daysAgo(nowMs, 15, 3),

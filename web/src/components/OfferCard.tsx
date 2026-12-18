@@ -3,7 +3,6 @@
 import {
   Bookmark,
   CheckCircle2,
-  ChevronDown,
   Download,
   ExternalLink,
   EyeOff,
@@ -55,7 +54,6 @@ export default function OfferCard({
   const salaryLabel = formatSalary(offer.salary_min_pln, offer.salary_max_pln);
   const evaluation = offer.evaluation;
   const redFlags = evaluation?.red_flags ?? [];
-  const cvTips = evaluation?.cv_focus_tips ?? [];
 
   const isDemo = mode === "demo";
   const canGenerate = !isDemo && offer.has_description && cvStatus.ready;
@@ -146,20 +144,6 @@ export default function OfferCard({
           <span className="flag-chip flag-chip-ok">Brak red flags</span>
         )}
       </div>
-
-      {cvTips.length > 0 && (
-        <details className="tips-details">
-          <summary>
-            <span>Wskazówki pod CV ({cvTips.length})</span>
-            <ChevronDown size={15} aria-hidden="true" />
-          </summary>
-          <ul className="tips-list">
-            {cvTips.map((tip, idx) => (
-              <li key={idx}>{tip}</li>
-            ))}
-          </ul>
-        </details>
-      )}
 
       <div className="card-cv-row">
         {offer.generated_cv && !isDemo ? (

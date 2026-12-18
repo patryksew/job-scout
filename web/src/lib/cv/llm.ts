@@ -412,14 +412,10 @@ function buildUserPrompt(params: {
     offer.evaluation && typeof offer.evaluation === "object"
       ? (offer.evaluation as {
           one_line_pitch?: unknown;
-          cv_focus_tips?: unknown;
           red_flags?: unknown;
         })
       : null;
 
-  const cvTips = Array.isArray(evalObj?.cv_focus_tips)
-    ? evalObj.cv_focus_tips.map(String).filter(Boolean)
-    : [];
   const pitch = typeof evalObj?.one_line_pitch === "string" ? evalObj.one_line_pitch : "";
 
   const rawDesc = (offer.description || "").trim();
@@ -455,9 +451,6 @@ function buildUserPrompt(params: {
     `- Tagi umiejętności: ${skillsList || "Brak"}`,
     `- URL: ${offer.url}`,
     pitch ? `- Wstępna ocena dopasowania: ${pitch}` : "",
-    cvTips.length > 0
-      ? `- Wskazówki pod CV (cv_focus_tips):\n${cvTips.map((t) => `  * ${t}`).join("\n")}`
-      : "",
     ``,
     `### Pełny opis oferty:`,
     description,

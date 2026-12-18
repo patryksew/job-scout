@@ -13,5 +13,4 @@ BEZWZGLĘDNE ZASADY:
    - "experience": umieść najpierw najbardziej relewantne doświadczenia IT; nieistotne role nietechniczne pomiń lub skróć do 1 punktu, zachowując prawdziwe nazwy firm i daty. Dla ról IT podaj 2–4 mocne punkty (bullets).
    - "projects": wybierz 2–4 projekty z Master CV najbardziej pasujące do stacku oferty (2–3 punkty każdy).
    - "skills": pogrupuj umiejętności w 3–5 czytelnych kategorii, wysuwając na początek technologie z oferty i usuwając zbędny szum.
-   - Uwzględnij wskazówki "cv_focus_tips" z wcześniejszej oceny oferty.
 4. CZYSTY TEKST: W żadnych polach tekstowych nie używaj formatowania Markdown (np. **pogrubienia**, __kursywy__) ani wiodących myślników/kropek ("- ", "• ", "* ") na początku elementów tablicy "bullets".

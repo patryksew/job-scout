@@ -779,39 +779,6 @@ summary:focus-visible {
   color: var(--ok-fg);
 }
 
-.tips-details {
-  margin-bottom: 0.75rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  padding: 0.5rem 0.75rem;
-}
-
-.tips-details summary {
-  cursor: pointer;
-  font-size: 0.83rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.tips-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.tips-list {
-  margin: 0.55rem 0 0.15rem;
-  padding-left: 1.15rem;
-  font-size: 0.86rem;
-  color: var(--ink-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
 /* ---------- Card CV Generation Row ---------- */
 
 .card-cv-row {

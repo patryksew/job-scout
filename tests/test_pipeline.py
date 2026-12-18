@@ -264,7 +264,6 @@ async def test_llm_evaluator_structured_output_retry_and_logging(tmp_path: Path)
         is_recommended=True,
         one_line_pitch="Świetne dopasowanie: backend w Pythonie i wdrożenia RAG/LLM.",
         red_flags=["Brak jawnych widełek na UoP"],
-        cv_focus_tips=["Podkreśl projekt Agentic Document Router", "Wyeksponuj PostgreSQL"],
         rejection_reason=None,
     )
     low_eval = JobEvaluation(
@@ -272,7 +271,6 @@ async def test_llm_evaluator_structured_output_retry_and_logging(tmp_path: Path)
         is_recommended=False,
         one_line_pitch="Rola nastawiona głównie na utrzymanie starego kodu.",
         red_flags=["Legacy codebase bez testów"],
-        cv_focus_tips=["Pokaż znajomość Docker"],
         rejection_reason="Zbyt dużo utrzymania legacy względem prac rozwojowych nad AI/Python.",
     )
 
@@ -350,7 +348,6 @@ def test_markdown_html_reports_and_github_step_summary(
                 is_recommended=True,
                 one_line_pitch="Solidna rola Python.",
                 red_flags=[],
-                cv_focus_tips=["Wyeksponuj FastAPI"],
             ),
         ),
         EvaluatedOffer(
@@ -360,7 +357,6 @@ def test_markdown_html_reports_and_github_step_summary(
                 is_recommended=True,
                 one_line_pitch="Idealna rola AI/LLM z function calling.",
                 red_flags=["Wymagana praca hybrydowa 2 dni"],
-                cv_focus_tips=["Podkreśl constrained decoding"],
             ),
         ),
     ]

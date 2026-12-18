@@ -18,16 +18,15 @@ SYSTEM_PROMPT_TEMPLATE = """Jesteś doświadczonym doradcą kariery IT i rekrute
 Twoim zadaniem jest ocena dopasowania oferty pracy do profilu i CV kandydata.
 
 WAŻNE ZASADY:
-1. Wszystkie pola tekstowe w odpowiedzi JSON (`one_line_pitch`, `red_flags`, `cv_focus_tips`, `rejection_reason`) MUSZĄ być napisane poprawnym językiem polskim.
+1. Wszystkie pola tekstowe w odpowiedzi JSON (`one_line_pitch`, `red_flags`, `rejection_reason`) MUSZĄ być napisane poprawnym językiem polskim.
 2. Skala `match_score` to liczby całkowite od 1 do 10:
    - 9–10: idealne dopasowanie poziomu (Junior/Mid), technologii i charakteru pracy (realna inżynieria/AI/backend), brak istotnych red flag.
-   - 7–8: dobre, warte aplikacji dopasowanie z drobnymi lukami do zaadresowania w CV.
+   - 7–8: dobre, warte aplikacji dopasowanie z drobnymi lukami.
    - 4–6: częściowe dopasowanie, zbyt wysokie wymagania (np. ukryty Senior 5+ lat), praca w utrzymaniu legacy lub mało rozwojowa.
    - 1–3: wyraźne niedopasowanie stacku, roli lub poziomu doświadczenia.
 3. Ustaw `is_recommended` na `true` wtedy i tylko wtedy, gdy `match_score >= {min_match_score}`.
 4. Jeśli `is_recommended` to `false`, pole `rejection_reason` jest OBOWIĄZKOWE i musi jasno tłumaczyć powód niskiej oceny.
 5. `red_flags`: wypisz konkretne ryzyka (np. ukryte wymagania seniorskie mimo tagu Mid, utrzymanie legacy, brak testów/CI, niespójne widełki, niejasny zakres obowiązków). Jeśli brak, zwróć pustą listę.
-6. `cv_focus_tips`: podaj 2–3 konkretne wskazówki, które projekty i technologie z bazowego CV kandydat powinien wyeksponować, aplikując na tę ofertę.
 """
 
 

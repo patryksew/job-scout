@@ -143,7 +143,6 @@ def test_supabase_dedup_cache_and_upsert_preserves_user_status() -> None:
             is_recommended=True,
             one_line_pitch="Świetne dopasowanie backendowe.",
             red_flags=[],
-            cv_focus_tips=["Podkreśl doświadczenie w Go"],
         )
         assert db.record_llm_result(fresh_offer, ev) is None
 
@@ -218,7 +217,6 @@ def test_migrate_from_sqlite_batches_and_dry_run(tmp_path: Path) -> None:
                 is_recommended=True,
                 one_line_pitch="Super oferta.",
                 red_flags=[],
-                cv_focus_tips=["Python"],
             ),
         )
         local_db.record_llm_result(
@@ -228,7 +226,6 @@ def test_migrate_from_sqlite_batches_and_dry_run(tmp_path: Path) -> None:
                 is_recommended=False,
                 one_line_pitch="Za mało Pythona.",
                 red_flags=["Brak Pythona"],
-                cv_focus_tips=[],
                 rejection_reason="Niski score",
             ),
         )
@@ -349,7 +346,6 @@ def test_sqlite_description_migration_preservation_and_legacy_sqlite_migration(
             is_recommended=True,
             one_line_pitch="Super",
             red_flags=[],
-            cv_focus_tips=["Python"],
         )
         mgr.record_llm_result(offer, ev)
 

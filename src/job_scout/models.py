@@ -215,7 +215,6 @@ class JobEvaluation(BaseModel):
     is_recommended: bool
     one_line_pitch: str
     red_flags: list[str] = Field(default_factory=list)
-    cv_focus_tips: list[str] = Field(default_factory=list)
     rejection_reason: str | None = None
 
 

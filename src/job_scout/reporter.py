@@ -144,7 +144,7 @@ def print_run_summary(
         offers_table.add_column("Score", justify="center", style="bold green", width=7)
         offers_table.add_column("Role & Company", style="bold")
         offers_table.add_column("Mode / Salary", style="cyan")
-        offers_table.add_column("Podsumowanie & Red Flags & CV Tips")
+        offers_table.add_column("Podsumowanie & Red Flags")
 
         for item in sorted_shortlist:
             offer = item.offer
@@ -152,11 +152,9 @@ def print_run_summary(
             locs = ", ".join(offer.locations) if offer.locations else "Remote"
             mode_sal = f"{offer.workplace_type} ({locs})\n{_format_salary(offer)}"
             flags = "\n".join(f"• {f}" for f in ev.red_flags) if ev.red_flags else "Brak"
-            tips = "\n".join(f"• {t}" for t in ev.cv_focus_tips) if ev.cv_focus_tips else "Brak"
             details = (
                 f"[bold]{ev.one_line_pitch}[/bold]\n"
                 f"[red]Red flags:[/red]\n{flags}\n"
-                f"[blue]CV tips:[/blue]\n{tips}\n"
                 f"[dim]{offer.url}[/dim]"
             )
             offers_table.add_row(
@@ -327,11 +325,6 @@ def generate_markdown_report(
                     lines.append(f"  - {flag}")
             else:
                 lines.append("- **Red flags:** Brak istotnych ryzyk")
-
-            if ev.cv_focus_tips:
-                lines.append("- **Wskazówki pod CV:**")
-                for tip in ev.cv_focus_tips:
-                    lines.append(f"  - {tip}")
             lines.append("")
 
     lines.extend(["## Podsumowanie odrzuconych ofert (Kalibracja)", ""])
@@ -424,7 +417,6 @@ def generate_html_report(
                 if ev.red_flags
                 else '<span class="badge badge-ok">Brak red flags</span>'
             )
-            tips_html = "".join(f"<li>{html.escape(t)}</li>" for t in ev.cv_focus_tips)
 
             cards_html.append(
                 f"""
@@ -444,7 +436,6 @@ def generate_html_report(
                   </div>
                   <p class="pitch">{html.escape(ev.one_line_pitch)}</p>
                   <div class="flags-row">{flags_html}</div>
-                  {f'<div class="tips"><strong>Wskazówki pod CV:</strong><ul>{tips_html}</ul></div>' if tips_html else ''}
                 </article>
                 """
             )
@@ -682,7 +673,6 @@ def generate_html_report(
       color: var(--muted);
     }}
     .health-table .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-    .tips ul {{ margin: 0.35rem 0 0 1.2rem; padding: 0; }}
     .empty-state {{
       background: var(--surface);
       border: 1px dashed var(--border);
